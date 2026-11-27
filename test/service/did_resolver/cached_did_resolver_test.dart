@@ -60,6 +60,47 @@ void main() {
     expect(stub.requested, [_attackerDid, _victimDid]);
   });
 
+  test('re-resolves a DID once its entry has expired', () async {
+    final stub = _StubDidResolver({_victimDid: _document(_victimDid)});
+    var now = DateTime.utc(2026);
+    final resolver = CachedDidResolver(
+      resolver: stub,
+      ttl: const Duration(minutes: 5),
+      now: () => now,
+    );
+
+    await resolver.resolveDid(_victimDid);
+    now = now.add(const Duration(minutes: 4, seconds: 59));
+    await resolver.resolveDid(_victimDid);
+    expect(stub.requested, [_victimDid]);
+
+    now = now.add(const Duration(seconds: 1));
+    await resolver.resolveDid(_victimDid);
+    expect(stub.requested, [_victimDid, _victimDid]);
+  });
+
+  test('evicts the oldest entry once maxEntries is reached', () async {
+    const thirdDid = 'did:web:third.example';
+    final stub = _StubDidResolver({
+      _attackerDid: _document(_attackerDid),
+      _victimDid: _document(_victimDid),
+      thirdDid: _document(thirdDid),
+    });
+    final resolver = CachedDidResolver(resolver: stub, maxEntries: 2);
+
+    await resolver.resolveDid(_attackerDid);
+    await resolver.resolveDid(_victimDid);
+    await resolver.resolveDid(thirdDid);
+    stub.requested.clear();
+
+    await resolver.resolveDid(_victimDid);
+    await resolver.resolveDid(thirdDid);
+    expect(stub.requested, isEmpty);
+
+    await resolver.resolveDid(_attackerDid);
+    expect(stub.requested, [_attackerDid]);
+  });
+
   test('instances do not share cached documents', () async {
     final stub = _StubDidResolver({_victimDid: _document(_victimDid)});
 
