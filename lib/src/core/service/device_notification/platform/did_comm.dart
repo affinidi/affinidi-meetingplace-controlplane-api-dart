@@ -2,10 +2,9 @@ import 'dart:convert';
 
 import '../../../../utils/date_time.dart';
 import 'package:meeting_place_core/meeting_place_core.dart';
+import 'package:ssi/ssi.dart' show DidResolver;
 import 'package:uuid/uuid.dart';
 
-import '../../../../../meeting_place_control_plane_api.dart';
-import '../../../../service/did_resolver/cached_did_resolver.dart';
 import '../../../logger/logger.dart';
 import '../../auth/auth_did_manager.dart';
 import '../../auth/didcomm_auth_builder.dart';
@@ -93,12 +92,15 @@ class DidCommPayload implements IPayload {
 class DidComm extends Platform implements IPlatform {
   DidComm({
     required MeetingPlaceMediatorSDK mediatorSDK,
+    required DidResolver didResolver,
     required Logger logger,
   }) : _logger = logger,
-       _mediatorSDK = mediatorSDK;
+       _mediatorSDK = mediatorSDK,
+       _didResolver = didResolver;
 
   final Logger _logger;
   final MeetingPlaceMediatorSDK _mediatorSDK;
+  final DidResolver _didResolver;
 
   @override
   Future<DeviceNotificationData> notify({
@@ -111,13 +113,16 @@ class DidComm extends Platform implements IPlatform {
 
     final payload = getPayload(notification);
 
+    // Resolve the client-supplied recipient before loading our signing keys,
+    // so an unresolvable DID fails without touching key material.
+    final recipientDidDoc = await _didResolver.resolveDid(recipientDid);
+
     final didcommAuth = await DIDCommAuthBuilder(logger: _logger).build();
     final authDidManager = await AuthDidManager.getInstance(
       jwks: didcommAuth.jwk,
     );
     final senderDidDoc = await authDidManager.didManager.getDidDocument();
 
-    final recipientDidDoc = await CachedDidResolver().resolveDid(recipientDid);
     await _mediatorSDK.sendMessage(
       MediatorMessageRequest(
         message: PlainTextMessage.fromJson({

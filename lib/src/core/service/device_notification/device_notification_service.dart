@@ -1,4 +1,5 @@
 import 'package:meeting_place_mediator/meeting_place_mediator.dart';
+import 'package:ssi/ssi.dart' show DidResolver;
 
 import '../../../utils/platform_type.dart';
 import '../../logger/logger.dart';
@@ -26,13 +27,16 @@ class DeviceNotificationService {
     required Logger logger,
     required PushNotificationProvider provider,
     required MeetingPlaceMediatorSDK mediatorSDK,
+    required DidResolver didResolver,
   }) : _logger = logger,
        _provider = provider,
-       _mediatorSDK = mediatorSDK;
+       _mediatorSDK = mediatorSDK,
+       _didResolver = didResolver;
 
   final Logger _logger;
   final PushNotificationProvider _provider;
   final MeetingPlaceMediatorSDK _mediatorSDK;
+  final DidResolver _didResolver;
 
   Future<void> notify({
     required PlatformType platformType,
@@ -64,7 +68,11 @@ class DeviceNotificationService {
   IPlatform _getByDevicePlatform(PlatformType platformType) {
     switch (platformType) {
       case PlatformType.DIDCOMM:
-        return DidComm(mediatorSDK: _mediatorSDK, logger: _logger);
+        return DidComm(
+          mediatorSDK: _mediatorSDK,
+          didResolver: _didResolver,
+          logger: _logger,
+        );
       case PlatformType.PUSH_NOTIFICATION:
         return FCM(provider: _provider);
       default:
