@@ -1,3 +1,4 @@
+import 'package:meeting_place_control_plane_api/src/core/logger/logger.dart';
 import 'package:meeting_place_control_plane_api/src/service/did_resolver/cached_did_resolver.dart';
 import 'package:ssi/ssi.dart';
 import 'package:test/test.dart';
@@ -24,6 +25,21 @@ class _StubDidResolver implements DidResolver {
   }
 }
 
+class _RecordingLogger implements Logger {
+  final warnings = <String>[];
+
+  @override
+  void warn(String message, {Object? error, StackTrace? stackTrace}) =>
+      warnings.add(message);
+
+  @override
+  void debug(String message, {Object? error, StackTrace? stackTrace}) {}
+  @override
+  void info(String message, {Object? error, StackTrace? stackTrace}) {}
+  @override
+  void error(String message, {Object? error, StackTrace? stackTrace}) {}
+}
+
 void main() {
   test('serves a repeated lookup from the cache', () async {
     final stub = _StubDidResolver({_victimDid: _document(_victimDid)});
@@ -45,6 +61,45 @@ void main() {
       resolver.resolveDid(_attackerDid),
       throwsA(isA<SsiException>()),
     );
+  });
+
+  test(
+    'logs both DIDs on a mismatch but keeps them out of the error',
+    () async {
+      final logger = _RecordingLogger();
+      final resolver = CachedDidResolver(
+        resolver: _StubDidResolver({_attackerDid: _document(_victimDid)}),
+        logger: logger,
+      );
+
+      final error = await resolver
+          .resolveDid(_attackerDid)
+          .then<Object?>((_) => null, onError: (Object e) => e);
+
+      expect(error, isA<SsiException>());
+      expect(error.toString(), isNot(contains(_attackerDid)));
+      expect(error.toString(), isNot(contains(_victimDid)));
+      expect(logger.warnings, hasLength(1));
+      expect(logger.warnings.single, contains('requested $_attackerDid'));
+      expect(logger.warnings.single, contains('document id $_victimDid'));
+    },
+  );
+
+  test('sanitises and shortens a mismatched document id in the log', () async {
+    final forgedId = 'did:web:x\nFAKE LOG LINE${'a' * 200}';
+    final logger = _RecordingLogger();
+    final resolver = CachedDidResolver(
+      resolver: _StubDidResolver({_attackerDid: _document(forgedId)}),
+      logger: logger,
+    );
+
+    await expectLater(resolver.resolveDid(_attackerDid), throwsA(anything));
+
+    final warning = logger.warnings.single;
+    expect(warning, isNot(contains('\n')));
+    expect(warning, contains('did:web:x?FAKE?LOG?LINE'));
+    expect(warning, endsWith('…'));
+    expect(warning.length, lessThan(forgedId.length));
   });
 
   test('a mismatched document does not poison the claimed DID', () async {

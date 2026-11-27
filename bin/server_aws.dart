@@ -25,7 +25,7 @@ void main(List<String> args) async {
     storage: storage,
     pushNotificationProvider: await SNSProvider.init(logger: logger),
     didDocumentManager: await AwsSsmDidDocumentManager.init(),
-    didResolver: CachedDidResolver(),
+    didResolver: CachedDidResolver(logger: logger),
     logger: logger,
   );
 
