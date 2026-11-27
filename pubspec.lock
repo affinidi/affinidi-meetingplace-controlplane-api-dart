@@ -373,10 +373,10 @@ packages:
     dependency: "direct main"
     description:
       name: didcomm
-      sha256: "3345d647b38a5f031eb23829ee8fd7f4aa195781c6bd46fc8b26f364ad95a8c9"
+      sha256: c6478c14ef87e859c72804d0e04f61db60fdbf5485fedeacc531027ae3815b53
       url: "https://pub.dev"
     source: hosted
-    version: "2.3.4"
+    version: "2.4.0"
   dio:
     dependency: "direct dev"
     description:
@@ -621,18 +621,18 @@ packages:
     dependency: "direct main"
     description:
       name: meeting_place_core
-      sha256: eb855b105dd9cedde29582b6d7686b0380ec732c496ed9f7826ae0433fad08a0
+      sha256: "0f9da6b790cb279b645784ac44f657a91a135a26ef501b211a91a0f6ea972378"
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.1"
+    version: "1.0.4"
   meeting_place_mediator:
     dependency: "direct main"
     description:
       name: meeting_place_mediator
-      sha256: e9212450f01b1dafb5a14d3d0b26b7fe36c6bdc107f958ba583dfb7132c40e76
+      sha256: "914dabe35e907e910018a1fdbf7e923e8411e1749decbb088768fdd61eeefcdd"
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.0"
+    version: "1.1.1"
   melos:
     dependency: "direct dev"
     description:
@@ -941,10 +941,10 @@ packages:
     dependency: "direct main"
     description:
       name: ssi
-      sha256: "6069c8a3feba2d9df020eafe0a2af1e10cc9e3b90e07c852f89b4570ce6c602d"
+      sha256: "99db31c8074140ce76c6f16d7f674f7bb16725e857fedb662756fcf8b4e2521a"
       url: "https://pub.dev"
     source: hosted
-    version: "3.9.5"
+    version: "3.9.6"
   stack_trace:
     dependency: transitive
     description:
@@ -1093,10 +1093,10 @@ packages:
     dependency: transitive
     description:
       name: x25519
-      sha256: cec3c125f0d934dccba6c4cab48f3fbf866dc78895dcc5a1584d35b0a845005b
+      sha256: "5108a324e1704a04f174507cf162cfce345f99585573356236c6421a4df45324"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.1"
+    version: "0.1.2"
   xml:
     dependency: transitive
     description:
