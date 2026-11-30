@@ -85,6 +85,7 @@ class ApplicationFacade {
         mediatorDid: '',
         didResolver: config.didResolver,
       ),
+      didResolver: config.didResolver,
     );
 
     _deviceTokenMappingService = DeviceTokenMappingService(config.storage);
