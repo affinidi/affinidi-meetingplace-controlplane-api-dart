@@ -1805,10 +1805,17 @@ components:
             2023-09-20T07:12:13
         refresh_token:
           type: string
+          deprecated: true
+          description: >-
+            Deprecated and will be removed in a future release. Not accepted
+            as a bearer token and there is no refresh endpoint; authenticate
+            again once the access token expires.
         refresh_expires_at:
           type: string
+          deprecated: true
           description: >-
-            date and time the refresh token expires in ISO-8601 format, e.g.
+            Deprecated and will be removed in a future release. Date and time
+            the refresh token expires in ISO-8601 format, e.g.
             2023-09-20T07:12:13
     MatrixTokenInput:
       description: List of required parameters to issue a Matrix login token.

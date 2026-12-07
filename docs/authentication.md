@@ -17,7 +17,7 @@ All challenge tokens share the following properties:
 To obtain an access token, complete two requests using the **authenticate** challenge endpoint:
 
 * `POST /v1/authenticate/challenge` — issues a challenge with `token_use: authenticate`
-* `POST /v1/authenticate` — exchanges the signed challenge response for an access and refresh token
+* `POST /v1/authenticate` — exchanges the signed challenge response for an access token. The response also contains a refresh token, which is deprecated and will be removed in a future release: it is not accepted as a bearer token and there is no refresh endpoint, so authenticate again once the access token expires.
 
 ```mermaid
 sequenceDiagram
@@ -34,7 +34,7 @@ sequenceDiagram
     note right of Caller: Caller sends an encrypted DIDComm message<br/> signed with their private key, containing<br/> the challenge token
     Caller->>+API: POST /v1/authenticate
     note right of API: Validates signature and purpose,<br/>consumes the challenge, returns tokens
-    API-->>-Caller: Return access token + refresh token
+    API-->>-Caller: Return access token
     end
     note right of Caller: Caller uses the access_token<br/>as a bearer token for subsequent API calls
     Caller->>+API: example: POST /v1/check-offer-phrase

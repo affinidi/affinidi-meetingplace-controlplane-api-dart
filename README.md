@@ -337,7 +337,7 @@ The Control Plane API expects the Bearer Token to be present in the Authorizatio
    }
    ```
 
-   The endpoint will return the access token, including the refresh token and duration of each token.
+   The endpoint will return the access token and its expiry. `refresh_token` and `refresh_expires_at` are deprecated and will be removed in a future release: the refresh token is not accepted as a bearer token and there is no refresh endpoint, so authenticate again once the access token expires.
 
    ```json
    {
