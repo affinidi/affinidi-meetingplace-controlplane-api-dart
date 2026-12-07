@@ -1,5 +1,6 @@
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:meeting_place_control_plane_api/src/core/config/env_config.dart';
+import 'package:meeting_place_control_plane_api/src/core/logger/logger.dart';
 import 'package:meeting_place_control_plane_api/src/core/service/auth/challenge_purpose.dart';
 import 'package:meeting_place_control_plane_api/src/core/service/auth/challenge_token.dart';
 import 'package:meeting_place_control_plane_api/src/core/service/auth/didcomm_auth.dart';
@@ -23,12 +24,20 @@ const _testJwk = {
 final _privateKey = JWTKey.fromJWK(_testJwk);
 final _publicKey = JWTKey.fromJWK(Map.of(_testJwk)..remove('d'));
 
-DIDCommAuth _buildAuth() => DIDCommAuth(
+DIDCommAuth _buildAuth({Logger? logger}) => DIDCommAuth(
   privateKey: _privateKey,
   publicKey: _publicKey,
   jwk: const [],
-  logger: NoOpLogger(),
+  logger: logger ?? NoOpLogger(),
 );
+
+class _WarnRecordingLogger extends NoOpLogger {
+  final warnings = <String>[];
+
+  @override
+  void warn(String message, {Object? error, StackTrace? stackTrace}) =>
+      warnings.add(message);
+}
 
 String _challengeToken({
   String did = _did,
@@ -43,6 +52,25 @@ String _challengeToken({
     jti: 'challenge-jti',
     purpose: purpose,
   ).signAsJwt(_privateKey);
+}
+
+String _signRaw(
+  Map<String, dynamic> payload, {
+  String? subject = _did,
+  String? issuer,
+  String? audience,
+}) {
+  final apiEndpoint = getEnv('API_ENDPOINT');
+  return JWT(
+    payload,
+    subject: subject,
+    issuer: issuer ?? apiEndpoint,
+    audience: Audience([audience ?? apiEndpoint]),
+  ).sign(
+    _privateKey,
+    algorithm: JWTAlgorithm.EdDSA,
+    expiresIn: const Duration(minutes: _expiresInMinutes),
+  );
 }
 
 Object? _tokenUseOf(String token) =>
@@ -108,6 +136,101 @@ void main() {
         ChallengePurpose.authenticate,
       );
       expect(result.status, JWTStatus.purposeMismatch);
+    });
+  });
+
+  group('DIDCommAuth.verifyAuthToken', () {
+    final auth = _buildAuth();
+
+    String accessToken() =>
+        auth.getAuthToken(_did, _verificationMethod, _expiresInMinutes);
+
+    test('accepts an access token', () {
+      final result = auth.verifyAuthToken(accessToken());
+      expect(result.status, JWTStatus.valid);
+      expect(result.did, _did);
+      expect(result.verificationMethod, _verificationMethod);
+    });
+
+    test('rejects a challenge token', () {
+      for (final purpose in ChallengePurpose.values) {
+        final result = auth.verifyAuthToken(_challengeToken(purpose: purpose));
+        expect(result.status, JWTStatus.tokenUseMismatch);
+      }
+    });
+
+    test('rejects a refresh token', () {
+      final token = auth.getAuthRefreshToken(
+        _did,
+        _verificationMethod,
+        _expiresInMinutes,
+      );
+      expect(auth.verifyAuthToken(token).status, JWTStatus.tokenUseMismatch);
+    });
+
+    test('logs a token_use mismatch without the token or subject', () {
+      final logger = _WarnRecordingLogger();
+      final token = _challengeToken();
+
+      _buildAuth(logger: logger).verifyAuthToken(token);
+
+      expect(logger.warnings, hasLength(1));
+      expect(
+        logger.warnings.single,
+        contains(ChallengePurpose.authenticate.value),
+      );
+      expect(logger.warnings.single, isNot(contains(token)));
+      expect(logger.warnings.single, isNot(contains(_did)));
+    });
+
+    test('rejects a token without token_use', () {
+      final token = _signRaw({'verificationMethod': _verificationMethod});
+      expect(auth.verifyAuthToken(token).status, JWTStatus.tokenUseMismatch);
+    });
+
+    test('rejects an access token without a subject', () {
+      final token = _signRaw({
+        tokenUseClaim: TokenUse.access.value,
+      }, subject: '');
+      expect(auth.verifyAuthToken(token).status, JWTStatus.invalidSubject);
+    });
+
+    test('rejects an access token without a sub claim', () {
+      final token = _signRaw({
+        tokenUseClaim: TokenUse.access.value,
+      }, subject: null);
+      expect(auth.verifyAuthToken(token).status, JWTStatus.invalidSubject);
+    });
+
+    test('rejects an access token with a non-string sub claim', () {
+      final token = _signRaw({
+        tokenUseClaim: TokenUse.access.value,
+        'sub': 42,
+      }, subject: null);
+      expect(auth.verifyAuthToken(token).status, JWTStatus.invalidSubject);
+    });
+
+    test('rejects an access token from another issuer', () {
+      final token = _signRaw({
+        tokenUseClaim: TokenUse.access.value,
+      }, issuer: 'https://other.example');
+      expect(auth.verifyAuthToken(token).status, JWTStatus.invalid);
+    });
+
+    test('rejects an access token for another audience', () {
+      final token = _signRaw({
+        tokenUseClaim: TokenUse.access.value,
+      }, audience: 'https://other.example');
+      expect(auth.verifyAuthToken(token).status, JWTStatus.invalid);
+    });
+
+    test('access token is not accepted as a challenge', () {
+      final result = auth.verifyAuthChallengeToken(
+        _did,
+        accessToken(),
+        ChallengePurpose.authenticate,
+      );
+      expect(result.status, isNot(JWTStatus.valid));
     });
   });
 }

@@ -20,6 +20,7 @@ enum JWTStatus {
   configurationError,
   missingJti,
   purposeMismatch,
+  tokenUseMismatch,
 }
 
 class VerifyAuthTokenResult {
@@ -200,13 +201,36 @@ class DIDCommAuth {
     }
   }
 
+  /// Verifies a bearer access token. Every token type is signed with the same
+  /// key, so only tokens explicitly marked as access tokens are accepted;
+  /// anything else (e.g. a public challenge token) would let the caller act
+  /// as any DID it asked a challenge for.
   VerifyAuthTokenResult verifyAuthToken(String token) {
     try {
-      final jwt = JWT.verify(token, _publicKey);
+      final apiEndpoint = getEnv('API_ENDPOINT');
+      final jwt = JWT.verify(
+        token,
+        _publicKey,
+        issuer: apiEndpoint,
+        audience: Audience([apiEndpoint]),
+      );
+
+      final tokenUse = jwt.payload[tokenUseClaim];
+      if (tokenUse != TokenUse.access.value) {
+        // Only the claim value is logged: the token and its subject are
+        // credentials/identifiers. The value comes from a token we signed.
+        _logger.warn('bearer token rejected: token_use is $tokenUse');
+        return VerifyAuthTokenResult(status: JWTStatus.tokenUseMismatch);
+      }
+
+      final did = jwt.payload['sub'];
+      if (did is! String || did.isEmpty) {
+        return VerifyAuthTokenResult(status: JWTStatus.invalidSubject);
+      }
 
       return VerifyAuthTokenResult(
         status: JWTStatus.valid,
-        did: jwt.payload['sub'],
+        did: did,
         verificationMethod: jwt.payload['verificationMethod'] as String? ?? '',
       );
     } on JWTExpiredException {
