@@ -1844,7 +1844,7 @@ components:
           type: string
           description: >-
             A signed JWT challenge token bound to the authenticate purpose.
-            Contains jti (unique identifier) and purpose claims.
+            Contains jti (unique identifier) and token_use claims.
             Valid for 60 seconds and may only be used once at /v1/authenticate.
     MatrixChallengeInput:
       description: List of required parameters to initiate the Matrix token challenge process.
@@ -1866,7 +1866,7 @@ components:
           type: string
           description: >-
             A signed JWT challenge token bound to the matrix_token purpose.
-            Contains jti (unique identifier) and purpose claims.
+            Contains jti (unique identifier) and token_use claims.
             Valid for 60 seconds and may only be used once at /v1/matrix/token.
     GetOobNotFoundError:
       type: object

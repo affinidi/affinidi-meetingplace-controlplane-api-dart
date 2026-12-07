@@ -9,14 +9,14 @@ For authenticated calls, the API expects a **Bearer Token** to be present in the
 All challenge tokens share the following properties:
 
 - **One-time use** — each challenge contains a unique `jti` claim. The token is invalidated on first use and cannot be replayed.
-- **Purpose-bound** — each challenge carries a `purpose` claim that binds it to a specific endpoint. A challenge issued for one endpoint is rejected by any other.
+- **Purpose-bound** — each challenge carries a `token_use` claim that binds it to a specific endpoint. A challenge issued for one endpoint is rejected by any other.
 - **Short-lived** — challenges expire after 60 seconds.
 
 ## Control Plane authentication
 
 To obtain an access token, complete two requests using the **authenticate** challenge endpoint:
 
-* `POST /v1/authenticate/challenge` — issues a challenge with `purpose: authenticate`
+* `POST /v1/authenticate/challenge` — issues a challenge with `token_use: authenticate`
 * `POST /v1/authenticate` — exchanges the signed challenge response for an access and refresh token
 
 ```mermaid
@@ -28,7 +28,7 @@ sequenceDiagram
     rect rgb(107, 107, 107)
     note right of Caller: Caller sends their DID<br/>{'did': 'did:peer:...'});
     Caller->>+API: POST /v1/authenticate/challenge
-    note right of API: Generate one-time challenge token<br/>(purpose: authenticate)
+    note right of API: Generate one-time challenge token<br/>(token_use: authenticate)
     API-->>-Caller: Returns challenge token
 
     note right of Caller: Caller sends an encrypted DIDComm message<br/> signed with their private key, containing<br/> the challenge token
@@ -47,7 +47,7 @@ sequenceDiagram
 
 To obtain a Matrix login token (`m.login.token`), use the **matrix** challenge endpoint:
 
-* `POST /v1/matrix/challenge` — issues a challenge with `purpose: matrix_token`
+* `POST /v1/matrix/challenge` — issues a challenge with `token_use: matrix_token`
 * `POST /v1/matrix/token` — exchanges the signed challenge response for a Matrix login token
 
 ```mermaid
@@ -60,7 +60,7 @@ sequenceDiagram
     rect rgb(107, 107, 107)
     note right of Caller: Caller sends their DID<br/>{'did': 'did:peer:...'});
     Caller->>+API: POST /v1/matrix/challenge
-    note right of API: Generate one-time challenge token<br/>(purpose: matrix_token)
+    note right of API: Generate one-time challenge token<br/>(token_use: matrix_token)
     API-->>-Caller: Returns challenge token
 
     note right of Caller: Caller sends an encrypted DIDComm message<br/> signed with their private key, containing<br/> the challenge token

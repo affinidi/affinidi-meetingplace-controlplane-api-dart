@@ -10,6 +10,7 @@ import 'auth_response.dart';
 import 'auth_token.dart';
 import 'challenge_purpose.dart';
 import 'didcomm_client.dart';
+import 'token_use.dart';
 
 enum JWTStatus {
   valid,
@@ -72,6 +73,7 @@ class DIDCommAuth {
       issuer: apiEndpoint,
       verificationMethod: verificationMethod,
       expiresInMinutes: expiresInMinutes,
+      tokenUse: TokenUse.access,
     ).signAsJwt(_privateKey);
   }
 
@@ -87,6 +89,7 @@ class DIDCommAuth {
       issuer: apiEndpoint,
       verificationMethod: verificationMethod,
       expiresInMinutes: expiresInMinutes,
+      tokenUse: TokenUse.refresh,
     ).signAsJwt(_privateKey);
   }
 
@@ -100,7 +103,7 @@ class DIDCommAuth {
   /// Validates a DIDComm challenge response end-to-end, consumes its one-time
   /// challenge token, and returns the authenticated response details.
   /// Throws [ChallengeAuthException] on any failure.
-  /// [purpose] must match the purpose claim embedded in the challenge token.
+  /// [purpose] must match the token-use claim embedded in the challenge token.
   Future<AuthenticationResponse> authenticateChallengeResponseWithDetails({
     required String challengeResponse,
     required ChallengePurpose purpose,
@@ -151,7 +154,7 @@ class DIDCommAuth {
 
   /// Validates a DIDComm challenge response end-to-end and returns the
   /// authenticated DID. Throws [ChallengeAuthException] on any failure.
-  /// [purpose] must match the purpose claim embedded in the challenge token.
+  /// [purpose] must match the token-use claim embedded in the challenge token.
   Future<String> authenticateChallengeResponse({
     required String challengeResponse,
     required ChallengePurpose purpose,
@@ -181,7 +184,7 @@ class DIDCommAuth {
       }
 
       final tokenPurpose = ChallengePurpose.fromValue(
-        jwt.payload['purpose'] as String? ?? '',
+        jwt.payload[tokenUseClaim] as String? ?? '',
       );
       if (tokenPurpose != purpose) {
         return VerifyAuthChallengeResult(status: JWTStatus.purposeMismatch);

@@ -1,6 +1,7 @@
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 
 import 'challenge_purpose.dart';
+import 'token_use.dart';
 
 class ChallengeToken {
   ChallengeToken({
@@ -29,7 +30,7 @@ class ChallengeToken {
     final jwt = JWT(
       {
         'roles': ['user'],
-        'purpose': _purpose.value,
+        tokenUseClaim: _purpose.value,
       },
       subject: _did,
       audience: Audience([_audience]),
