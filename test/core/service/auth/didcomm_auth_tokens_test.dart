@@ -71,10 +71,15 @@ String _signRaw(
   JWTKey? key,
   JWTAlgorithm algorithm = JWTAlgorithm.EdDSA,
   bool withExpiry = true,
+  DateTime? issuedAt,
+  bool withIssuedAt = true,
 }) {
   final apiEndpoint = getEnv('API_ENDPOINT');
   return JWT(
-    payload,
+    {
+      ...payload,
+      if (issuedAt != null) 'iat': issuedAt.millisecondsSinceEpoch ~/ 1000,
+    },
     subject: subject,
     issuer: issuer ?? apiEndpoint,
     audience: Audience([audience ?? apiEndpoint]),
@@ -83,8 +88,16 @@ String _signRaw(
     key ?? _privateKey,
     algorithm: algorithm,
     expiresIn: withExpiry ? const Duration(minutes: _expiresInMinutes) : null,
+    noIssueAt: issuedAt != null || !withIssuedAt,
   );
 }
+
+// Legacy untyped tokens are only accepted if issued before the cutoff, so
+// tests pin iat relative to it instead of depending on the wall clock.
+final _beforeCutoff = legacyUntypedTokenCutoff.subtract(
+  const Duration(hours: 1),
+);
+final _afterCutoff = legacyUntypedTokenCutoff.add(const Duration(seconds: 1));
 
 /// Replaces the header of [token] and drops its signature, as an attacker
 /// trying `alg: none` would.
@@ -305,16 +318,34 @@ void main() {
     });
 
     test('accepts a legacy access token without token_use', () {
-      final token = _signRaw({'verificationMethod': _verificationMethod});
+      final token = _signRaw({
+        'verificationMethod': _verificationMethod,
+      }, issuedAt: _beforeCutoff);
       final result = auth.verifyAuthToken(token);
       expect(result.status, JWTStatus.valid);
       expect(result.did, _did);
       expect(result.verificationMethod, _verificationMethod);
     });
 
+    test('rejects a legacy token issued after the cutoff', () {
+      final token = _signRaw({
+        'verificationMethod': _verificationMethod,
+      }, issuedAt: _afterCutoff);
+      expect(auth.verifyAuthToken(token).status, JWTStatus.tokenUseMismatch);
+    });
+
+    test('rejects a legacy token without iat', () {
+      final token = _signRaw({
+        'verificationMethod': _verificationMethod,
+      }, withIssuedAt: false);
+      expect(auth.verifyAuthToken(token).status, JWTStatus.tokenUseMismatch);
+    });
+
     test('logs a legacy token without the token or subject', () {
       final logger = _RecordingLogger();
-      final token = _signRaw({'verificationMethod': _verificationMethod});
+      final token = _signRaw({
+        'verificationMethod': _verificationMethod,
+      }, issuedAt: _beforeCutoff);
 
       _buildAuth(logger: logger).verifyAuthToken(token);
 
@@ -330,7 +361,7 @@ void main() {
     });
 
     test('rejects a legacy token without a subject', () {
-      final token = _signRaw({}, subject: '');
+      final token = _signRaw({}, subject: '', issuedAt: _beforeCutoff);
       expect(auth.verifyAuthToken(token).status, JWTStatus.invalidSubject);
     });
 

@@ -257,10 +257,21 @@ class DIDCommAuth {
   /// tokens carry the latter, so they never match.
   ///
   /// Accepted only so a rolling deploy doesn't log users out while old
-  /// instances still issue such tokens. Remove in the next release.
-  bool _isLegacyUntypedToken(Map payload) =>
-      !payload.containsKey(tokenUseClaim) &&
-      !payload.containsKey(legacyChallengePurposeClaim);
+  /// instances still issue such tokens, and only if issued before
+  /// [legacyUntypedTokenCutoff]. Remove in the next release.
+  bool _isLegacyUntypedToken(Map payload) {
+    if (payload.containsKey(tokenUseClaim) ||
+        payload.containsKey(legacyChallengePurposeClaim)) {
+      return false;
+    }
+    final iat = payload['iat'];
+    if (iat is! num) return false;
+    final issuedAt = DateTime.fromMillisecondsSinceEpoch(
+      (iat * 1000).toInt(),
+      isUtc: true,
+    );
+    return issuedAt.isBefore(legacyUntypedTokenCutoff);
+  }
 
   /// Verifies the signature, expiry, issuer and audience of a token this API
   /// issued for itself. Tokens signed with the same key for someone else

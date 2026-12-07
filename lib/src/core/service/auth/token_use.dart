@@ -17,6 +17,14 @@ const tokenUseClaim = 'token_use';
 /// [tokenUseClaim].
 const legacyChallengePurposeClaim = 'purpose';
 
+/// Untyped bearer tokens (neither [tokenUseClaim] nor
+/// [legacyChallengePurposeClaim]) are accepted only if issued before this
+/// instant, which lies after the end of the rolling deploy that introduced
+/// [tokenUseClaim]. Once it has passed by the refresh token lifetime, the
+/// legacy branch accepts nothing, even if nobody removes it, and a future
+/// token type that forgets [tokenUseClaim] is rejected.
+final legacyUntypedTokenCutoff = DateTime.utc(2026, 12, 22);
+
 enum TokenUse {
   access('access'),
   refresh('refresh');
