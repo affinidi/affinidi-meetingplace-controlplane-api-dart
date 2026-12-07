@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:meeting_place_control_plane_api/src/core/config/env_config.dart';
 import 'package:meeting_place_control_plane_api/src/core/logger/logger.dart';
@@ -65,6 +67,9 @@ String _signRaw(
   String? issuer,
   String? audience,
   String? jwtId,
+  JWTKey? key,
+  JWTAlgorithm algorithm = JWTAlgorithm.EdDSA,
+  bool withExpiry = true,
 }) {
   final apiEndpoint = getEnv('API_ENDPOINT');
   return JWT(
@@ -74,10 +79,20 @@ String _signRaw(
     audience: Audience([audience ?? apiEndpoint]),
     jwtId: jwtId,
   ).sign(
-    _privateKey,
-    algorithm: JWTAlgorithm.EdDSA,
-    expiresIn: const Duration(minutes: _expiresInMinutes),
+    key ?? _privateKey,
+    algorithm: algorithm,
+    expiresIn: withExpiry ? const Duration(minutes: _expiresInMinutes) : null,
   );
+}
+
+/// Replaces the header of [token] and drops its signature, as an attacker
+/// trying `alg: none` would.
+String _withUnsignedHeader(String token, Map<String, dynamic> header) {
+  final payload = token.split('.')[1];
+  final encodedHeader = base64Url
+      .encode(utf8.encode(jsonEncode(header)))
+      .replaceAll('=', '');
+  return '$encodedHeader.$payload.';
 }
 
 Object? _tokenUseOf(String token) =>
@@ -345,6 +360,92 @@ void main() {
         ChallengePurpose.authenticate,
       );
       expect(result.status, isNot(JWTStatus.valid));
+    });
+  });
+  group('DIDCommAuth token hardening', () {
+    final auth = _buildAuth();
+    final accessClaims = {tokenUseClaim: TokenUse.access.value};
+    final challengeClaims = {
+      tokenUseClaim: ChallengePurpose.authenticate.value,
+    };
+
+    VerifyAuthChallengeResult verifyChallenge(String token) => auth
+        .verifyAuthChallengeToken(_did, token, ChallengePurpose.authenticate);
+
+    test('rejects an HS256 token on both paths', () {
+      // The library would cast the Ed25519 key to a SecretKey and throw a
+      // TypeError, which used to escape as a 500.
+      final hmacKey = SecretKey('attacker-chosen-secret');
+      expect(
+        auth
+            .verifyAuthToken(
+              _signRaw(
+                accessClaims,
+                key: hmacKey,
+                algorithm: JWTAlgorithm.HS256,
+              ),
+            )
+            .status,
+        JWTStatus.invalid,
+      );
+      expect(
+        verifyChallenge(
+          _signRaw(
+            challengeClaims,
+            jwtId: 'challenge-jti',
+            key: hmacKey,
+            algorithm: JWTAlgorithm.HS256,
+          ),
+        ).status,
+        JWTStatus.invalid,
+      );
+    });
+
+    test('rejects an alg none token on both paths', () {
+      final header = {'alg': 'none', 'typ': 'JWT'};
+      expect(
+        auth
+            .verifyAuthToken(
+              _withUnsignedHeader(_signRaw(accessClaims), header),
+            )
+            .status,
+        JWTStatus.invalid,
+      );
+      expect(
+        verifyChallenge(
+          _withUnsignedHeader(
+            _signRaw(challengeClaims, jwtId: 'challenge-jti'),
+            header,
+          ),
+        ).status,
+        JWTStatus.invalid,
+      );
+    });
+
+    test('rejects a token without exp on both paths', () {
+      expect(
+        auth.verifyAuthToken(_signRaw(accessClaims, withExpiry: false)).status,
+        JWTStatus.invalid,
+      );
+      expect(
+        verifyChallenge(
+          _signRaw(challengeClaims, jwtId: 'challenge-jti', withExpiry: false),
+        ).status,
+        JWTStatus.invalid,
+      );
+    });
+
+    test('rejects a token with a non-numeric exp', () {
+      final token = _signRaw({
+        ...accessClaims,
+        'exp': 'never',
+      }, withExpiry: false);
+      expect(auth.verifyAuthToken(token).status, JWTStatus.invalid);
+    });
+
+    test('rejects a malformed token', () {
+      expect(auth.verifyAuthToken('not-a-jwt').status, JWTStatus.invalid);
+      expect(verifyChallenge('not-a-jwt').status, JWTStatus.invalid);
     });
   });
 }

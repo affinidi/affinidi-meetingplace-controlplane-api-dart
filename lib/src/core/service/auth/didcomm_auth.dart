@@ -204,6 +204,9 @@ class DIDCommAuth {
     } on JWTException catch (ex) {
       _logger.info(ex.message);
       return VerifyAuthChallengeResult(status: JWTStatus.invalid);
+    } catch (ex) {
+      _logUnexpectedVerificationError(ex);
+      return VerifyAuthChallengeResult(status: JWTStatus.invalid);
     }
   }
 
@@ -243,6 +246,9 @@ class DIDCommAuth {
     } on JWTException catch (ex) {
       _logger.info(ex.message);
       return VerifyAuthTokenResult(status: JWTStatus.invalid);
+    } catch (ex) {
+      _logUnexpectedVerificationError(ex);
+      return VerifyAuthTokenResult(status: JWTStatus.invalid);
     }
   }
 
@@ -259,13 +265,37 @@ class DIDCommAuth {
   /// Verifies the signature, expiry, issuer and audience of a token this API
   /// issued for itself. Tokens signed with the same key for someone else
   /// (e.g. a Matrix login token) carry a different issuer and audience.
+  ///
+  /// `JWT.verify` takes the algorithm from the token header and skips the
+  /// expiry check when `exp` is absent, so both are enforced here: every
+  /// token this API issues is EdDSA-signed and expires.
   JWT _verifyOwnJwt(String token) {
+    final alg = JWT.decode(token).header?['alg'];
+    if (alg != JWTAlgorithm.EdDSA.name) {
+      throw JWTInvalidException('unexpected algorithm');
+    }
+
     final apiEndpoint = getEnv('API_ENDPOINT');
-    return JWT.verify(
+    final jwt = JWT.verify(
       token,
       _publicKey,
       issuer: apiEndpoint,
       audience: Audience([apiEndpoint]),
     );
+
+    final payload = jwt.payload;
+    if (payload is! Map || payload['exp'] is! num) {
+      throw JWTInvalidException('missing expiry');
+    }
+    return jwt;
+  }
+
+  /// Malformed tokens can make the JWT library throw errors other than
+  /// [JWTException] (e.g. a `TypeError` on an unexpected claim type). They
+  /// mean the token is invalid, not that the server failed, so the caller
+  /// maps them to [JWTStatus.invalid]. Only the error type is logged, since
+  /// the message may echo token content.
+  void _logUnexpectedVerificationError(Object error) {
+    _logger.warn('jwt verification failed: ${error.runtimeType}');
   }
 }
