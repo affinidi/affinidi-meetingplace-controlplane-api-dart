@@ -5,7 +5,6 @@ auth:
   accessTokenExpiryInMinutes: 15
   refreshTokenExpiryInMinutes: 720
   didResolverUrl: "https://dev.uniresolver.io"
-  meetingPlaceRegistrationTokenExpiryInMinutes: 1440
 
 deviceNotification:
   title: "Meeting Place"

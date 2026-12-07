@@ -10,7 +10,6 @@ import 'auth_response.dart';
 import 'auth_token.dart';
 import 'challenge_purpose.dart';
 import 'didcomm_client.dart';
-import 'mpx_registration_token.dart';
 
 enum JWTStatus {
   valid,
@@ -87,18 +86,6 @@ class DIDCommAuth {
       audience: apiEndpoint,
       issuer: apiEndpoint,
       verificationMethod: verificationMethod,
-      expiresInMinutes: expiresInMinutes,
-    ).signAsJwt(_privateKey);
-  }
-
-  String getApiDiscoveryToken({
-    required String issuer,
-    required Map data,
-    required int expiresInMinutes,
-  }) {
-    return MpxRegistrationToken(
-      issuer: issuer,
-      data: data,
       expiresInMinutes: expiresInMinutes,
     ).signAsJwt(_privateKey);
   }
