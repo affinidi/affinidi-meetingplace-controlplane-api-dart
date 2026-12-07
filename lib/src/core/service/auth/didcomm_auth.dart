@@ -184,8 +184,14 @@ class DIDCommAuth {
         return VerifyAuthChallengeResult(status: JWTStatus.missingJti);
       }
 
+      final payload = jwt.payload as Map;
+      // A token without [tokenUseClaim] was issued by an instance that
+      // predates it, so fall back to the legacy claim.
+      final claimedPurpose = payload.containsKey(tokenUseClaim)
+          ? payload[tokenUseClaim]
+          : payload[legacyChallengePurposeClaim];
       final tokenPurpose = ChallengePurpose.fromValue(
-        jwt.payload[tokenUseClaim] as String? ?? '',
+        claimedPurpose is String ? claimedPurpose : '',
       );
       if (tokenPurpose != purpose) {
         return VerifyAuthChallengeResult(status: JWTStatus.purposeMismatch);

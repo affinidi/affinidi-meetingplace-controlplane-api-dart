@@ -31,6 +31,7 @@ class ChallengeToken {
       {
         'roles': ['user'],
         tokenUseClaim: _purpose.value,
+        legacyChallengePurposeClaim: _purpose.value,
       },
       subject: _did,
       audience: Audience([_audience]),

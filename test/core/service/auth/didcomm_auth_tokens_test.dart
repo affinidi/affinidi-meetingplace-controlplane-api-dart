@@ -59,6 +59,7 @@ String _signRaw(
   String? subject = _did,
   String? issuer,
   String? audience,
+  String? jwtId,
 }) {
   final apiEndpoint = getEnv('API_ENDPOINT');
   return JWT(
@@ -66,6 +67,7 @@ String _signRaw(
     subject: subject,
     issuer: issuer ?? apiEndpoint,
     audience: Audience([audience ?? apiEndpoint]),
+    jwtId: jwtId,
   ).sign(
     _privateKey,
     algorithm: JWTAlgorithm.EdDSA,
@@ -104,6 +106,15 @@ void main() {
       }
     });
 
+    test('challenge token also carries the legacy purpose claim', () {
+      for (final purpose in ChallengePurpose.values) {
+        final payload = JWT
+            .verify(_challengeToken(purpose: purpose), _publicKey)
+            .payload;
+        expect(payload[legacyChallengePurposeClaim], purpose.value);
+      }
+    });
+
     test('challenge purposes and token uses never share a value', () {
       // Both live in the same claim; an overlap would let one token type
       // pass as the other.
@@ -133,6 +144,44 @@ void main() {
       final result = auth.verifyAuthChallengeToken(
         _did,
         _challengeToken(purpose: ChallengePurpose.matrixToken),
+        ChallengePurpose.authenticate,
+      );
+      expect(result.status, JWTStatus.purposeMismatch);
+    });
+
+    test('accepts a legacy challenge token for the matching purpose', () {
+      final token = _signRaw({
+        legacyChallengePurposeClaim: ChallengePurpose.authenticate.value,
+      }, jwtId: 'legacy-jti');
+      final result = auth.verifyAuthChallengeToken(
+        _did,
+        token,
+        ChallengePurpose.authenticate,
+      );
+      expect(result.status, JWTStatus.valid);
+      expect(result.jti, 'legacy-jti');
+    });
+
+    test('rejects a legacy challenge token for another purpose', () {
+      final token = _signRaw({
+        legacyChallengePurposeClaim: ChallengePurpose.matrixToken.value,
+      }, jwtId: 'legacy-jti');
+      final result = auth.verifyAuthChallengeToken(
+        _did,
+        token,
+        ChallengePurpose.authenticate,
+      );
+      expect(result.status, JWTStatus.purposeMismatch);
+    });
+
+    test('token_use takes precedence over the legacy purpose claim', () {
+      final token = _signRaw({
+        tokenUseClaim: ChallengePurpose.matrixToken.value,
+        legacyChallengePurposeClaim: ChallengePurpose.authenticate.value,
+      }, jwtId: 'mixed-jti');
+      final result = auth.verifyAuthChallengeToken(
+        _did,
+        token,
         ChallengePurpose.authenticate,
       );
       expect(result.status, JWTStatus.purposeMismatch);

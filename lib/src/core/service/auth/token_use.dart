@@ -9,6 +9,14 @@
 /// stay disjoint.
 const tokenUseClaim = 'token_use';
 
+/// Claim that carried the challenge purpose before [tokenUseClaim] existed.
+///
+/// Challenge tokens still carry it, and the verifiers still read it, so a
+/// rolling deploy works while old instances that only know this claim are
+/// still running. Remove it in the release after the one that introduced
+/// [tokenUseClaim].
+const legacyChallengePurposeClaim = 'purpose';
+
 enum TokenUse {
   access('access'),
   refresh('refresh');
