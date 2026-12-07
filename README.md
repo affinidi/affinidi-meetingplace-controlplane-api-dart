@@ -337,7 +337,7 @@ The Control Plane API expects the Bearer Token to be present in the Authorizatio
    }
    ```
 
-   The endpoint will return the access token and its expiry. `refresh_token` and `refresh_expires_at` are deprecated and will be removed in a future release: the refresh token is not accepted as a bearer token and there is no refresh endpoint, so authenticate again once the access token expires.
+   The endpoint will return the access token and its expiry. `refresh_token` and `refresh_expires_at` are deprecated: there is no refresh endpoint, and refresh tokens are not accepted as bearer tokens (refresh tokens issued before this change still are, until they expire, so an upgrade doesn't log users out). Authenticate again once the access token expires. The fields will be removed once the client SDKs no longer require them.
 
    ```json
    {

@@ -17,7 +17,7 @@ All challenge tokens share the following properties:
 To obtain an access token, complete two requests using the **authenticate** challenge endpoint:
 
 * `POST /v1/authenticate/challenge` — issues a challenge with `token_use: authenticate`
-* `POST /v1/authenticate` — exchanges the signed challenge response for an access token. The response also contains a refresh token, which is deprecated and will be removed in a future release: it is not accepted as a bearer token and there is no refresh endpoint, so authenticate again once the access token expires.
+* `POST /v1/authenticate` — exchanges the signed challenge response for an access token. The response also contains a refresh token, which is deprecated: there is no refresh endpoint, and refresh tokens are not accepted as bearer tokens (refresh tokens issued before this change still are, until they expire, so an upgrade doesn't log users out). Authenticate again once the access token expires. The field will be removed once the client SDKs no longer require it.
 
 ```mermaid
 sequenceDiagram
