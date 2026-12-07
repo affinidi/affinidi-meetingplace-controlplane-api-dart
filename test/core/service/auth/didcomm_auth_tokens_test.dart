@@ -7,6 +7,7 @@ import 'package:meeting_place_control_plane_api/src/core/service/auth/challenge_
 import 'package:meeting_place_control_plane_api/src/core/service/auth/challenge_token.dart';
 import 'package:meeting_place_control_plane_api/src/core/service/auth/didcomm_auth.dart';
 import 'package:meeting_place_control_plane_api/src/core/service/auth/token_use.dart';
+import 'package:meeting_place_control_plane_api/src/core/service/matrix/matrix_token.dart';
 import 'package:test/test.dart';
 
 import '../group/group_service_fakes.dart';
@@ -222,6 +223,22 @@ void main() {
       expect(result.status, JWTStatus.invalid);
     });
 
+    test('rejects a challenge token without a subject', () {
+      for (final subject in [null, '']) {
+        final token = _signRaw(
+          {tokenUseClaim: ChallengePurpose.authenticate.value},
+          subject: subject,
+          jwtId: 'challenge-jti',
+        );
+        final result = auth.verifyAuthChallengeToken(
+          _did,
+          token,
+          ChallengePurpose.authenticate,
+        );
+        expect(result.status, JWTStatus.invalidSubject);
+      }
+    });
+
     test('token_use takes precedence over the legacy purpose claim', () {
       final token = _signRaw({
         tokenUseClaim: ChallengePurpose.matrixToken.value,
@@ -354,12 +371,39 @@ void main() {
     });
 
     test('access token is not accepted as a challenge', () {
+      // Issued access tokens have no jti, which alone would reject them;
+      // give it one so the token type check is what is tested.
+      final token = _signRaw({
+        tokenUseClaim: TokenUse.access.value,
+      }, jwtId: 'access-jti');
       final result = auth.verifyAuthChallengeToken(
         _did,
-        accessToken(),
+        token,
         ChallengePurpose.authenticate,
       );
-      expect(result.status, isNot(JWTStatus.valid));
+      expect(result.status, JWTStatus.purposeMismatch);
+    });
+
+    test('rejects a Matrix token whose audience is the API endpoint', () {
+      // A Matrix token has no token_use, and its audience comes from the
+      // homeserver the caller sends. Only its issuer keeps it out.
+      final token = MatrixToken(
+        subject: _did,
+        issuer: 'did:web:control-plane.example',
+        audience: getEnv('API_ENDPOINT'),
+        expiresInMinutes: _expiresInMinutes,
+      ).signAsJwt(_privateKey);
+      expect(auth.verifyAuthToken(token).status, JWTStatus.invalid);
+      expect(
+        auth
+            .verifyAuthChallengeToken(
+              _did,
+              token,
+              ChallengePurpose.authenticate,
+            )
+            .status,
+        JWTStatus.invalid,
+      );
     });
   });
   group('DIDCommAuth token hardening', () {

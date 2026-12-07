@@ -264,7 +264,9 @@ class DIDCommAuth {
 
   /// Verifies the signature, expiry, issuer and audience of a token this API
   /// issued for itself. Tokens signed with the same key for someone else
-  /// (e.g. a Matrix login token) carry a different issuer and audience.
+  /// carry a different issuer. For a Matrix login token the issuer is the
+  /// only difference: it has no [tokenUseClaim], and its audience comes from
+  /// the homeserver the caller sends, which can be the API endpoint.
   ///
   /// `JWT.verify` takes the algorithm from the token header and skips the
   /// expiry check when `exp` is absent, so both are enforced here: every
