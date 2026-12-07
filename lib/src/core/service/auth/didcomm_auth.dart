@@ -173,7 +173,7 @@ class DIDCommAuth {
     ChallengePurpose purpose,
   ) {
     try {
-      final jwt = JWT.verify(token, _publicKey);
+      final jwt = _verifyOwnJwt(token);
 
       if (jwt.payload['sub'] != did) {
         return VerifyAuthChallengeResult(status: JWTStatus.invalidSubject);
@@ -214,13 +214,7 @@ class DIDCommAuth {
   /// legacy untyped tokens, see [_isLegacyUntypedToken].
   VerifyAuthTokenResult verifyAuthToken(String token) {
     try {
-      final apiEndpoint = getEnv('API_ENDPOINT');
-      final jwt = JWT.verify(
-        token,
-        _publicKey,
-        issuer: apiEndpoint,
-        audience: Audience([apiEndpoint]),
-      );
+      final jwt = _verifyOwnJwt(token);
 
       final payload = jwt.payload as Map;
       final tokenUse = payload[tokenUseClaim];
@@ -261,4 +255,17 @@ class DIDCommAuth {
   bool _isLegacyUntypedToken(Map payload) =>
       !payload.containsKey(tokenUseClaim) &&
       !payload.containsKey(legacyChallengePurposeClaim);
+
+  /// Verifies the signature, expiry, issuer and audience of a token this API
+  /// issued for itself. Tokens signed with the same key for someone else
+  /// (e.g. a Matrix login token) carry a different issuer and audience.
+  JWT _verifyOwnJwt(String token) {
+    final apiEndpoint = getEnv('API_ENDPOINT');
+    return JWT.verify(
+      token,
+      _publicKey,
+      issuer: apiEndpoint,
+      audience: Audience([apiEndpoint]),
+    );
+  }
 }

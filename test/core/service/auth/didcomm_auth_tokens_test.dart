@@ -179,6 +179,34 @@ void main() {
       expect(result.status, JWTStatus.purposeMismatch);
     });
 
+    test('rejects a challenge token from another issuer', () {
+      final token = _signRaw(
+        {tokenUseClaim: ChallengePurpose.authenticate.value},
+        issuer: 'https://other.example',
+        jwtId: 'challenge-jti',
+      );
+      final result = auth.verifyAuthChallengeToken(
+        _did,
+        token,
+        ChallengePurpose.authenticate,
+      );
+      expect(result.status, JWTStatus.invalid);
+    });
+
+    test('rejects a challenge token for another audience', () {
+      final token = _signRaw(
+        {tokenUseClaim: ChallengePurpose.authenticate.value},
+        audience: 'https://other.example',
+        jwtId: 'challenge-jti',
+      );
+      final result = auth.verifyAuthChallengeToken(
+        _did,
+        token,
+        ChallengePurpose.authenticate,
+      );
+      expect(result.status, JWTStatus.invalid);
+    });
+
     test('token_use takes precedence over the legacy purpose claim', () {
       final token = _signRaw({
         tokenUseClaim: ChallengePurpose.matrixToken.value,
