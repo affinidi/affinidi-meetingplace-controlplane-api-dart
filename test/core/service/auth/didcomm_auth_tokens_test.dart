@@ -31,8 +31,13 @@ DIDCommAuth _buildAuth({Logger? logger}) => DIDCommAuth(
   logger: logger ?? NoOpLogger(),
 );
 
-class _WarnRecordingLogger extends NoOpLogger {
+class _RecordingLogger extends NoOpLogger {
+  final infos = <String>[];
   final warnings = <String>[];
+
+  @override
+  void info(String message, {Object? error, StackTrace? stackTrace}) =>
+      infos.add(message);
 
   @override
   void warn(String message, {Object? error, StackTrace? stackTrace}) =>
@@ -218,7 +223,7 @@ void main() {
     });
 
     test('logs a token_use mismatch without the token or subject', () {
-      final logger = _WarnRecordingLogger();
+      final logger = _RecordingLogger();
       final token = _challengeToken();
 
       _buildAuth(logger: logger).verifyAuthToken(token);
@@ -232,9 +237,41 @@ void main() {
       expect(logger.warnings.single, isNot(contains(_did)));
     });
 
-    test('rejects a token without token_use', () {
+    test('rejects a legacy challenge token', () {
+      for (final purpose in ChallengePurpose.values) {
+        final token = _signRaw({legacyChallengePurposeClaim: purpose.value});
+        expect(auth.verifyAuthToken(token).status, JWTStatus.tokenUseMismatch);
+      }
+    });
+
+    test('accepts a legacy access token without token_use', () {
       final token = _signRaw({'verificationMethod': _verificationMethod});
-      expect(auth.verifyAuthToken(token).status, JWTStatus.tokenUseMismatch);
+      final result = auth.verifyAuthToken(token);
+      expect(result.status, JWTStatus.valid);
+      expect(result.did, _did);
+      expect(result.verificationMethod, _verificationMethod);
+    });
+
+    test('logs a legacy token without the token or subject', () {
+      final logger = _RecordingLogger();
+      final token = _signRaw({'verificationMethod': _verificationMethod});
+
+      _buildAuth(logger: logger).verifyAuthToken(token);
+
+      expect(logger.infos, hasLength(1));
+      expect(logger.infos.single, contains('legacy'));
+      expect(logger.infos.single, isNot(contains(token)));
+      expect(logger.infos.single, isNot(contains(_did)));
+    });
+
+    test('rejects a legacy token from another issuer', () {
+      final token = _signRaw({}, issuer: 'https://other.example');
+      expect(auth.verifyAuthToken(token).status, JWTStatus.invalid);
+    });
+
+    test('rejects a legacy token without a subject', () {
+      final token = _signRaw({}, subject: '');
+      expect(auth.verifyAuthToken(token).status, JWTStatus.invalidSubject);
     });
 
     test('rejects an access token without a subject', () {

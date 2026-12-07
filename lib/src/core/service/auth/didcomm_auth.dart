@@ -210,7 +210,8 @@ class DIDCommAuth {
   /// Verifies a bearer access token. Every token type is signed with the same
   /// key, so only tokens explicitly marked as access tokens are accepted;
   /// anything else (e.g. a public challenge token) would let the caller act
-  /// as any DID it asked a challenge for.
+  /// as any DID it asked a challenge for. The one temporary exception is
+  /// legacy untyped tokens, see [_isLegacyUntypedToken].
   VerifyAuthTokenResult verifyAuthToken(String token) {
     try {
       final apiEndpoint = getEnv('API_ENDPOINT');
@@ -221,8 +222,11 @@ class DIDCommAuth {
         audience: Audience([apiEndpoint]),
       );
 
-      final tokenUse = jwt.payload[tokenUseClaim];
-      if (tokenUse != TokenUse.access.value) {
+      final payload = jwt.payload as Map;
+      final tokenUse = payload[tokenUseClaim];
+      if (_isLegacyUntypedToken(payload)) {
+        _logger.info('legacy bearer token accepted: no token_use claim');
+      } else if (tokenUse != TokenUse.access.value) {
         // Only the claim value is logged: the token and its subject are
         // credentials/identifiers. The value comes from a token we signed.
         _logger.warn('bearer token rejected: token_use is $tokenUse');
@@ -247,4 +251,14 @@ class DIDCommAuth {
       return VerifyAuthTokenResult(status: JWTStatus.invalid);
     }
   }
+
+  /// Access and refresh tokens issued before [tokenUseClaim] existed carry
+  /// neither that claim nor [legacyChallengePurposeClaim]; legacy challenge
+  /// tokens carry the latter, so they never match.
+  ///
+  /// Accepted only so a rolling deploy doesn't log users out while old
+  /// instances still issue such tokens. Remove in the next release.
+  bool _isLegacyUntypedToken(Map payload) =>
+      !payload.containsKey(tokenUseClaim) &&
+      !payload.containsKey(legacyChallengePurposeClaim);
 }
