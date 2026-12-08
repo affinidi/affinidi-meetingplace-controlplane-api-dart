@@ -256,9 +256,9 @@ class DIDCommAuth {
   /// neither that claim nor [legacyChallengePurposeClaim]; legacy challenge
   /// tokens carry the latter, so they never match.
   ///
-  /// Accepted only so a rolling deploy doesn't log users out while old
-  /// instances still issue such tokens, and only if issued before
-  /// [legacyUntypedTokenCutoff]. Remove in the next release.
+  /// Accepted only if issued before [legacyUntypedTokenCutoff], so a rolling
+  /// deploy that finishes before then doesn't log users out while old
+  /// instances still issue such tokens. Remove in the next release.
   bool _isLegacyUntypedToken(Map payload) {
     if (payload.containsKey(tokenUseClaim) ||
         payload.containsKey(legacyChallengePurposeClaim)) {

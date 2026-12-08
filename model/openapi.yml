@@ -1809,9 +1809,9 @@ components:
           description: >-
             Deprecated; will be removed once the client SDKs no longer
             require it. Not accepted as a bearer token (except refresh tokens
-            issued before this change, until they expire) and there is no
-            refresh endpoint; authenticate again once the access token
-            expires.
+            without a token type, issued before 22 Dec 2026 00:00 UTC, until
+            they expire) and there is no refresh endpoint; authenticate again
+            once the access token expires.
         refresh_expires_at:
           type: string
           deprecated: true
