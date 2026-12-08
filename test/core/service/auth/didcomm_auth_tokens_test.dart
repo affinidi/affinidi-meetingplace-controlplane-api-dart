@@ -449,8 +449,13 @@ void main() {
 
     test('rejects an HS256 token on both paths', () {
       // The library would cast the Ed25519 key to a SecretKey and throw a
-      // TypeError, which used to escape as a 500.
+      // TypeError, which used to escape as a 500. The catch-all now maps that
+      // to invalid too, so the log line proves the algorithm check rejected it.
+      final logger = _RecordingLogger();
+      final auth = _buildAuth(logger: logger);
       final hmacKey = SecretKey('attacker-chosen-secret');
+      VerifyAuthChallengeResult verifyChallenge(String token) => auth
+          .verifyAuthChallengeToken(_did, token, ChallengePurpose.authenticate);
       expect(
         auth
             .verifyAuthToken(
@@ -474,6 +479,8 @@ void main() {
         ).status,
         JWTStatus.invalid,
       );
+      expect(logger.infos, ['unexpected algorithm', 'unexpected algorithm']);
+      expect(logger.warnings, isEmpty);
     });
 
     test('does not log a malformed bearer value on both paths', () {
