@@ -202,7 +202,7 @@ class DIDCommAuth {
       _logger.info('jwt expires');
       return VerifyAuthChallengeResult(status: JWTStatus.expired);
     } on JWTException catch (ex) {
-      _logger.info(ex.message);
+      _logJwtException(ex);
       return VerifyAuthChallengeResult(status: JWTStatus.invalid);
     } catch (ex) {
       _logUnexpectedVerificationError(ex);
@@ -244,7 +244,7 @@ class DIDCommAuth {
       _logger.info('jwt expires');
       return VerifyAuthTokenResult(status: JWTStatus.expired);
     } on JWTException catch (ex) {
-      _logger.info(ex.message);
+      _logJwtException(ex);
       return VerifyAuthTokenResult(status: JWTStatus.invalid);
     } catch (ex) {
       _logUnexpectedVerificationError(ex);
@@ -301,6 +301,15 @@ class DIDCommAuth {
       throw JWTInvalidException('missing expiry');
     }
     return jwt;
+  }
+
+  /// [JWTUndefinedException] wraps decoding errors (e.g. a base64
+  /// `FormatException`) whose message echoes the raw input. That can be a
+  /// secret a client sent by mistake, so only a fixed message is logged.
+  void _logJwtException(JWTException error) {
+    _logger.info(
+      error is JWTUndefinedException ? 'jwt is malformed' : error.message,
+    );
   }
 
   /// Malformed tokens can make the JWT library throw errors other than

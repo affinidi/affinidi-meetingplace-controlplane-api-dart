@@ -476,6 +476,32 @@ void main() {
       );
     });
 
+    test('does not log a malformed bearer value on both paths', () {
+      const secret = 'sk_live_abcdef1234567890SECRET';
+      // No dots, and three parts with a character base64 rejects: the
+      // library's decode error message quotes its input.
+      for (final value in [secret, '$secret!.e30.sig']) {
+        final logger = _RecordingLogger();
+        final auth = _buildAuth(logger: logger);
+
+        expect(auth.verifyAuthToken(value).status, JWTStatus.invalid);
+        expect(
+          auth
+              .verifyAuthChallengeToken(
+                _did,
+                value,
+                ChallengePurpose.authenticate,
+              )
+              .status,
+          JWTStatus.invalid,
+        );
+        expect(logger.infos, hasLength(2));
+        for (final line in [...logger.infos, ...logger.warnings]) {
+          expect(line, isNot(contains(secret)));
+        }
+      }
+    });
+
     test('rejects an alg none token on both paths', () {
       final header = {'alg': 'none', 'typ': 'JWT'};
       expect(
