@@ -1130,6 +1130,80 @@ void main() {
     );
   });
 
+  group('challenge token used as a bearer token', () {
+    // Challenge endpoints are public and sign a token for whatever DID the
+    // caller names, with the same key as access tokens. Anyone could act as
+    // that DID if the auth middleware accepted it as a bearer token.
+    const challengeEndpoints = [
+      '/v1/authenticate/challenge',
+      '/v1/matrix/challenge',
+    ];
+
+    Future<String> challengeFor(String endpoint, String did) async {
+      final response = await dio.post(
+        '$apiEndpoint$endpoint',
+        data: {'did': did},
+      );
+      return response.data['challenge'];
+    }
+
+    Matcher isUnauthorized() => throwsA(
+      predicate(
+        (e) =>
+            e is DioException &&
+            e.response?.statusCode == HttpStatus.unauthorized,
+      ),
+    );
+
+    test('is rejected on a private route', () async {
+      final victimDid = (await aliceDidManager.getDidDocument()).id;
+      for (final endpoint in challengeEndpoints) {
+        final challenge = await challengeFor(endpoint, victimDid);
+        await expectLater(
+          dio.post(
+            '$apiEndpoint/v1/register-offer',
+            data: getRegisterOfferRequestMock(
+              deviceToken: AliceDevice.deviceToken,
+              platformType: AliceDevice.platformType,
+            ).toJson(),
+            options: Options(
+              headers: {
+                Headers.contentTypeHeader: 'application/json',
+                'authorization': 'Bearer $challenge',
+              },
+            ),
+          ),
+          isUnauthorized(),
+          reason: endpoint,
+        );
+      }
+    });
+
+    test('is rejected on an admin route', () async {
+      // A whitelisted admin DID, so the request would otherwise pass the
+      // admin check and a 403 couldn't hide an accepted token.
+      final (adminDidManager, _) = await getAdminDidManagerAndKeyPair();
+      final adminDid = (await adminDidManager.getDidDocument()).id;
+      for (final endpoint in challengeEndpoints) {
+        final challenge = await challengeFor(endpoint, adminDid);
+        await expectLater(
+          dio.post(
+            '$apiEndpoint/v1/admin/deregister-offer',
+            data: AdminDeregisterOfferRequest(mnemonic: 'any').toJson(),
+            options: Options(
+              headers: {
+                Headers.contentTypeHeader: 'application/json',
+                'authorization': 'Bearer $challenge',
+              },
+            ),
+          ),
+          isUnauthorized(),
+          reason: endpoint,
+        );
+      }
+    });
+  });
+
   test('#admin/deregister-offer: success', () async {
     final registerOfferResponse = await dio.post(
       '$apiEndpoint/v1/register-offer',

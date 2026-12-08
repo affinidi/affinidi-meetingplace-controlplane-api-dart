@@ -1805,11 +1805,20 @@ components:
             2023-09-20T07:12:13
         refresh_token:
           type: string
+          deprecated: true
+          description: >-
+            Deprecated; will be removed once the client SDKs no longer
+            require it. Not accepted as a bearer token (except refresh tokens
+            without a token type, issued before 22 Dec 2026 00:00 UTC, until
+            they expire) and there is no refresh endpoint; authenticate again
+            once the access token expires.
         refresh_expires_at:
           type: string
+          deprecated: true
           description: >-
-            date and time the refresh token expires in ISO-8601 format, e.g.
-            2023-09-20T07:12:13
+            Deprecated; will be removed once the client SDKs no longer
+            require it. Date and time the refresh token expires in ISO-8601
+            format, e.g. 2023-09-20T07:12:13
     MatrixTokenInput:
       description: List of required parameters to issue a Matrix login token.
       type: object
@@ -1844,7 +1853,7 @@ components:
           type: string
           description: >-
             A signed JWT challenge token bound to the authenticate purpose.
-            Contains jti (unique identifier) and purpose claims.
+            Contains jti (unique identifier) and token_use claims.
             Valid for 60 seconds and may only be used once at /v1/authenticate.
     MatrixChallengeInput:
       description: List of required parameters to initiate the Matrix token challenge process.
@@ -1866,7 +1875,7 @@ components:
           type: string
           description: >-
             A signed JWT challenge token bound to the matrix_token purpose.
-            Contains jti (unique identifier) and purpose claims.
+            Contains jti (unique identifier) and token_use claims.
             Valid for 60 seconds and may only be used once at /v1/matrix/token.
     GetOobNotFoundError:
       type: object
