@@ -401,7 +401,7 @@ class ApplicationFacade {
     );
 
     if (offer == null) {
-      throw OfferNotFound(mnemonic: request.mnemonic);
+      throw OfferNotFound();
     }
 
     final acceptance = await _acceptanceService.queryAcceptance(
@@ -433,7 +433,7 @@ class ApplicationFacade {
     );
 
     if (offer == null) {
-      throw OfferNotFound(mnemonic: request.mnemonic);
+      throw OfferNotFound();
     }
 
     final acceptance = await _acceptanceService.queryAcceptance(
@@ -594,7 +594,7 @@ class ApplicationFacade {
       request.mnemonic,
     );
 
-    if (offer == null) throw OfferNotFound(mnemonic: request.mnemonic);
+    if (offer == null) throw OfferNotFound();
 
     return _notificationService.notifyOutreach(
       NotifyOutreachInput(offer: offer, senderInfo: request.senderInfo),
