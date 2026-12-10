@@ -5,7 +5,10 @@ on:
 
 jobs:
   dart-pipeline:
-    uses: affinidi/pipeline-dart/.github/workflows/check.yaml@main
+    # Pinned to a commit: this workflow receives the repository's secrets,
+    # so a branch ref would hand them to whatever is pushed there next.
+    # main as of 2026-11-25 ("ci: move workflow actions to Node 24 releases").
+    uses: affinidi/pipeline-dart/.github/workflows/check.yaml@09fa35547ead0582193a159eef0ef6d7cab6764c
     secrets: inherit
     with:
       flutter-version: "3.41.9"
