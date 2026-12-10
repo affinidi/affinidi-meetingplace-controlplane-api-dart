@@ -43,6 +43,10 @@ class _FakeOfferService implements OfferService {
   ) async => offer;
 
   @override
+  Future<Offer?> findOfferByMnemonic(String mnemonic) async =>
+      offer?.mnemonic == mnemonic ? offer : null;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -145,14 +149,65 @@ void main() {
     );
   });
 
-  test(
-    'an acceptance stored without the offer creator can be finalised',
-    () async {
-      await storeAcceptance();
+  group('acceptance stored without the offer creator', () {
+    Offer offerBy(String createdBy, {String offerLink = _offerLink}) => Offer(
+      ttl: null,
+      id: 'offer-id',
+      name: 'offer',
+      description: '',
+      offerType: OfferType.chat,
+      didcommMessage: '',
+      contactCard: '',
+      platformEndpointArn: 'publisher-endpoint',
+      platformType: PlatformType.PUSH_NOTIFICATION,
+      mediatorDid: 'did:web:mediator',
+      mediatorEndpoint: 'https://mediator',
+      mediatorWSSEndpoint: 'wss://mediator',
+      mnemonic: _mnemonic,
+      offerLink: offerLink,
+      contactAttributes: 0,
+      createdBy: createdBy,
+    );
 
-      expect(await finalise(_other), 'notification-token');
-    },
-  );
+    setUp(() => storeAcceptance());
+
+    test('can be finalised by the creator of the stored offer', () async {
+      offerService.offer = offerBy(_publisher);
+
+      expect(await finalise(_publisher), 'notification-token');
+    });
+
+    test('cannot be finalised by another DID', () async {
+      offerService.offer = offerBy(_publisher);
+
+      await expectLater(
+        finalise(_other),
+        throwsA(isA<NotAuthorizedException>()),
+      );
+      expect(notificationService.calls, isEmpty);
+    });
+
+    test('cannot be finalised once the offer is gone', () async {
+      offerService.offer = null;
+
+      await expectLater(
+        finalise(_publisher),
+        throwsA(isA<NotAuthorizedException>()),
+      );
+    });
+
+    test(
+      'cannot be finalised if the mnemonic now names another offer',
+      () async {
+        offerService.offer = offerBy(_other, offerLink: 'another-offer-link');
+
+        await expectLater(
+          finalise(_other),
+          throwsA(isA<NotAuthorizedException>()),
+        );
+      },
+    );
+  });
 
   test(
     'accepting an offer records its creator, who alone can finalise',

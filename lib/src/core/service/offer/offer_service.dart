@@ -235,6 +235,17 @@ class OfferService {
     return offer;
   }
 
+  /// Returns the stored offer for [mnemonic] without counting it as a query
+  /// or claim and without checking expiry, or null if there is none. For
+  /// authorisation checks on an offer that may have expired since.
+  Future<Offer?> findOfferByMnemonic(String mnemonic) {
+    return _storage.findOneById(
+      Offer.entityName,
+      _generateId(mnemonic),
+      Offer.fromJson,
+    );
+  }
+
   Future<Offer?> queryOfferByMnemonic(
     OfferAccessType acceessType,
     String mnemonic,
