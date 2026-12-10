@@ -8,6 +8,7 @@ import 'package:shelf_static/shelf_static.dart';
 import '../api/matrix_token/route.dart';
 import '../api/matrix_challenge/route.dart';
 import '../api/update_offers_score/route.dart';
+import 'asset_handler.dart';
 import 'middleware/auth.dart';
 
 import '../api/accept_offer/route.dart';
@@ -72,7 +73,10 @@ Router createRouter(ApplicationFacade facade) {
         facade,
       )(req);
     })
-    ..get('/asset/<imageName>', _assertImageHandler)
+    ..get(
+      '/asset/<imageName>',
+      (Request req, String imageName) => serveAsset(imageName),
+    )
     ..get('/discover', publicPipeline(discoverApi, facade))
     // authentication routes
     ..post('/v1/authenticate', publicPipeline(authAuthenticate, facade))
@@ -154,21 +158,6 @@ Router createRouter(ApplicationFacade facade) {
 
 _staticHandler() {
   return createStaticHandler('static', defaultDocument: 'index.html');
-}
-
-_assertImageHandler(Request request, String imageName) async {
-  var imagePath = 'static/$imageName';
-
-  var file = File(imagePath);
-  if (await file.exists()) {
-    var bytes = await file.readAsBytes();
-    return Response.ok(
-      bytes,
-      headers: {HttpHeaders.contentTypeHeader: 'image/svg+xml'},
-    );
-  } else {
-    return Response.notFound('Image not found');
-  }
 }
 
 _didHandler(Request request, DidDocumentManager didDocumentManager) async {
