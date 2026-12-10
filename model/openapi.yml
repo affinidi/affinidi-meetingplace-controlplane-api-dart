@@ -2072,6 +2072,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/FinaliseOfferOK"
+        "403":
+          description: The caller did not register the accepted offer.
         "404":
           $ref: "#/components/responses/FinaliseOfferAcceptanceNotFoundError"
   /v1/query-offer:
@@ -2156,6 +2158,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/RegisterNotificationOK"
+        "403":
+          description: The device token is registered to another DID.
   /v1/notify-channel:
     post:
       operationId: notifyChannel

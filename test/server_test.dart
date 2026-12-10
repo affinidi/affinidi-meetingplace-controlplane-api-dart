@@ -43,6 +43,7 @@ import 'package:ssi/ssi.dart' as ssi;
 import 'package:ssi/ssi.dart';
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:test/test.dart';
+import 'package:uuid/uuid.dart';
 
 import 'mocks/accept_offer_group_request.dart';
 import 'mocks/accept_offer_request.dart';
@@ -71,6 +72,8 @@ void main() {
   final dio = Dio();
 
   setUp(() async {
+    resetDeviceTokens();
+
     aliceWallet = PersistentWallet(InMemoryKeyStore());
     aliceKeyPair = await aliceWallet.generateKey(keyId: "m/44'/60'/0'/0");
 
@@ -1330,8 +1333,8 @@ void main() {
         theirDid: await DidGenerator.generateDidKey(aliceWallet),
         mnemonic: registerOfferResponse.data['mnemonic'],
         offerLink: registerOfferResponse.data['offerLink'],
-        deviceToken: BobDevice.deviceToken,
-        platformType: BobDevice.platformType,
+        deviceToken: AliceDevice.deviceToken,
+        platformType: AliceDevice.platformType,
       ).toJson(),
       options: Options(
         headers: {
@@ -1344,6 +1347,69 @@ void main() {
     expect(response.statusCode, HttpStatus.ok);
     expect(response.data['notificationToken'] != null, true);
   });
+
+  test(
+    '#finalise-acceptance: fails if the caller did not register the offer',
+    () async {
+      final registerOfferResponse = await dio.post(
+        '$apiEndpoint/v1/register-offer',
+        data: getRegisterOfferRequestMock(
+          deviceToken: AliceDevice.deviceToken,
+          platformType: AliceDevice.platformType,
+        ).toJson(),
+        options: Options(
+          headers: {
+            Headers.contentTypeHeader: 'application/json',
+            'authorization': aliceAccessToken,
+          },
+        ),
+      );
+
+      await dio.post(
+        '$apiEndpoint/v1/accept-offer',
+        data: getAcceptOfferRequest(
+          did: BobDevice.offerAcceptanceDid,
+          deviceToken: BobDevice.deviceToken,
+          platformType: BobDevice.platformType,
+          mnemonic: registerOfferResponse.data['mnemonic'],
+        ).toJson(),
+        options: Options(
+          headers: {
+            Headers.contentTypeHeader: 'application/json',
+            'authorization': bobAccessToken,
+          },
+        ),
+      );
+
+      await expectLater(
+        dio.post(
+          '$apiEndpoint/v1/finalise-acceptance',
+          data: FinaliseAcceptanceRequest(
+            did: BobDevice.offerAcceptanceDid,
+            theirDid: await DidGenerator.generateDidKey(bobWallet),
+            mnemonic: registerOfferResponse.data['mnemonic'],
+            offerLink: registerOfferResponse.data['offerLink'],
+            deviceToken: BobDevice.deviceToken,
+            platformType: BobDevice.platformType,
+          ).toJson(),
+          options: Options(
+            headers: {
+              Headers.contentTypeHeader: 'application/json',
+              'authorization': bobAccessToken,
+            },
+          ),
+        ),
+        throwsA(
+          predicate(
+            (e) =>
+                e is DioException &&
+                e.response?.statusCode == HttpStatus.forbidden &&
+                e.response?.data['errorCode'] == 'permission_denied',
+          ),
+        ),
+      );
+    },
+  );
 
   test('#finalise-acceptance: success', () async {
     try {
@@ -2055,10 +2121,11 @@ void main() {
   });
 
   test('#register-device: success for DIDComm notification', () async {
+    final deviceToken = 'did:web:mediator.com::did:key:${Uuid().v4()}';
     final response = await dio.post(
       '$apiEndpoint/v1/register-device',
       data: RegisterDeviceRequest(
-        deviceToken: 'did:web:mediator.com::did:key:123456',
+        deviceToken: deviceToken,
         platformType: PlatformType.DIDCOMM,
       ).toJson(),
       options: Options(
@@ -2072,7 +2139,7 @@ void main() {
     expect(response.data, {
       'status': 'SUCCEEDED',
       'message': 'Device registration succeeded',
-      'deviceToken': 'did:web:mediator.com::did:key:123456',
+      'deviceToken': deviceToken,
       'platformType': PlatformType.DIDCOMM.name,
     });
   });
@@ -2097,6 +2164,65 @@ void main() {
       });
     }
   });
+
+  test(
+    '#register-device: fails if the device is registered by another DID',
+    () async {
+      await expectLater(
+        dio.post(
+          '$apiEndpoint/v1/register-device',
+          data: RegisterDeviceRequest(
+            deviceToken: AliceDevice.deviceToken,
+            platformType: AliceDevice.platformType,
+          ).toJson(),
+          options: Options(
+            headers: {
+              Headers.contentTypeHeader: 'application/json',
+              'authorization': bobAccessToken,
+            },
+          ),
+        ),
+        throwsA(
+          predicate(
+            (e) =>
+                e is DioException &&
+                e.response?.statusCode == HttpStatus.forbidden,
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    '#register-notification: fails with a device registered by another DID',
+    () async {
+      await expectLater(
+        dio.post(
+          '$apiEndpoint/v1/register-notification',
+          data: RegisterNotificationRequest(
+            myDid: await DidGenerator.generateDidKey(bobWallet),
+            theirDid: await DidGenerator.generateDidKey(aliceWallet),
+            deviceToken: AliceDevice.deviceToken,
+            platformType: AliceDevice.platformType,
+          ).toJson(),
+          options: Options(
+            headers: {
+              Headers.contentTypeHeader: 'application/json',
+              'authorization': bobAccessToken,
+            },
+          ),
+        ),
+        throwsA(
+          predicate(
+            (e) =>
+                e is DioException &&
+                e.response?.statusCode == HttpStatus.forbidden &&
+                e.response?.data['errorCode'] == 'permission_denied',
+          ),
+        ),
+      );
+    },
+  );
 
   test('#register-offer: success', () async {
     final offerPhrase =

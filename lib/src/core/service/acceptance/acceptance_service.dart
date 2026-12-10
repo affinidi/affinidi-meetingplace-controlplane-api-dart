@@ -17,6 +17,9 @@ class AcceptanceNotFound implements Exception {
   final String message;
 }
 
+/// The authenticated DID may not act on this acceptance.
+class AcceptanceNotAuthorized implements Exception {}
+
 class AcceptanceService {
   AcceptanceService({
     required Storage storage,
@@ -70,12 +73,15 @@ class AcceptanceService {
       mediatorEndpoint: offer.mediatorEndpoint,
       mediatorWSSEndpoint: offer.mediatorWSSEndpoint,
       createdBy: authDid,
+      offerCreatedBy: offer.createdBy,
     );
 
     await _storage.create(acceptance);
     return offer;
   }
 
+  /// Only the DID that registered the offer can finalise an acceptance of
+  /// it; throws [AcceptanceNotAuthorized] for any other DID.
   Future<String?> finaliseAcceptance(
     FinaliseAcceptanceInput input,
     String authDid,
@@ -87,6 +93,13 @@ class AcceptanceService {
         offerLink: input.offerLink,
       ),
     );
+
+    // Acceptances stored before the offer creator was recorded have none.
+    final offerCreatedBy = acceptance.offerCreatedBy;
+    if (offerCreatedBy != null && offerCreatedBy != authDid) {
+      _logger.info('Authenticated DID is not the offer creator');
+      throw AcceptanceNotAuthorized();
+    }
 
     final notificationChannelId = await _notificationService
         .notifyFinaliseAcceptance(
