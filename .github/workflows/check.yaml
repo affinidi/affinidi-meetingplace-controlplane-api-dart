@@ -3,6 +3,12 @@ name: Pull Request Checks
 on:
   pull_request:
 
+# Caps the token of the called workflows: they check out the code and post
+# the coverage report as a PR comment.
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   dart-pipeline:
     # Pinned to a commit: this workflow receives the repository's secrets,
