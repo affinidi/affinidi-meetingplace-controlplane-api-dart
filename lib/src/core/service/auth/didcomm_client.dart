@@ -6,6 +6,7 @@ import 'package:didcomm/didcomm.dart';
 import 'package:ssi/ssi.dart' show DidManager;
 
 import '../../../utils/date_time.dart';
+import '../../../utils/guarded_http.dart';
 import 'auth_response.dart';
 
 class AuthClient {
@@ -54,7 +55,14 @@ class AuthClient {
     return await _unpack(utf8.decode(base64Url.decode(data)));
   }
 
-  Future<_VerifiedChallengeResponse> _unpack(
+  /// Unpacking resolves the sender's DID with the `didcomm` package's own
+  /// resolver, so the sender, an unauthenticated caller, chooses which host
+  /// a `did:web` DID makes this server fetch from. All fetches made while
+  /// unpacking are therefore restricted to public addresses.
+  Future<_VerifiedChallengeResponse> _unpack(String encryptedMessageAsString) =>
+      runWithGuardedHttp(() => _unpackUnguarded(encryptedMessageAsString));
+
+  Future<_VerifiedChallengeResponse> _unpackUnguarded(
     String encryptedMessageAsString,
   ) async {
     final encrypted = EncryptedMessage.fromJson(

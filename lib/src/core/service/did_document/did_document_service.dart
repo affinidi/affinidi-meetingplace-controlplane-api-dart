@@ -67,7 +67,9 @@ class DidDocumentService {
       rethrow;
     } on SsiException catch (e) {
       _logger.error('Unexpected error during proof verification', error: e);
-      throw InvalidDidDocumentInput('Proof verification failed: ${e.message}');
+      // The SSI error can describe fetching a caller-chosen DID's host, so
+      // it is logged above but not returned.
+      throw InvalidDidDocumentInput('Proof verification failed');
     } catch (e) {
       _logger.error('Unexpected error during proof verification', error: e);
       throw InvalidDidDocumentInput('Proof verification failed');
