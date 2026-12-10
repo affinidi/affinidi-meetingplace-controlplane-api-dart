@@ -1960,6 +1960,8 @@ paths:
           $ref: "#/components/responses/RegisterOfferOK"
         "409":
           $ref: "#/components/responses/RegisterOfferToConnectConflictError"
+        "403":
+          description: The device token is registered to another DID.
   /v1/register-offer-group:
     post:
       operationId: registerOfferToConnectGroup
@@ -1974,6 +1976,8 @@ paths:
           $ref: "#/components/responses/RegisterOfferGroupOK"
         "409":
           $ref: "#/components/responses/RegisterOfferToConnectGroupConflictError"
+        "403":
+          description: The device token is registered to another DID.
   /v1/group-add-member:
     post:
       operationId: groupAddMember
@@ -2024,6 +2028,8 @@ paths:
           $ref: "#/components/responses/AcceptOfferOK"
         "404":
           $ref: "#/components/responses/AcceptOfferToConnectNotFoundError"
+        "403":
+          description: The device token is registered to another DID.
   /v1/accept-offer-group:
     post:
       operationId: acceptOfferToConnectGroup
@@ -2036,6 +2042,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/AcceptOfferGroupOK"
+        "403":
+          description: The device token is registered to another DID.
   /v1/notify-acceptance:
     post:
       operationId: notifyAcceptance

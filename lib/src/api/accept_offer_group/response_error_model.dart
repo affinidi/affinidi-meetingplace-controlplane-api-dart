@@ -7,7 +7,8 @@ part 'response_error_model.g.dart';
 enum AcceptOfferGroupErrorCodes {
   notFound('NOT_FOUND'),
   invalid('INVALID_OFFER'),
-  claimLimitExceeded('CLAIM_LIMIT_EXCEEDED');
+  claimLimitExceeded('CLAIM_LIMIT_EXCEEDED'),
+  permissionDenied('permission_denied');
 
   const AcceptOfferGroupErrorCodes(this.value);
 
@@ -20,6 +21,13 @@ class AcceptOfferGroupErrorResponse {
     required this.errorCode,
     required this.errorMessage,
   });
+
+  factory AcceptOfferGroupErrorResponse.permissionDenied() {
+    return AcceptOfferGroupErrorResponse(
+      errorCode: AcceptOfferGroupErrorCodes.permissionDenied.value,
+      errorMessage: 'Requester is not allowed to use this device token',
+    );
+  }
 
   factory AcceptOfferGroupErrorResponse.offerNotFound() {
     return AcceptOfferGroupErrorResponse(

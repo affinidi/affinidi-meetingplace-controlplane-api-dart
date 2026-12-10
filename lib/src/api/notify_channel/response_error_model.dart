@@ -31,10 +31,10 @@ class NotifyChannelErrorResponse {
     );
   }
 
-  factory NotifyChannelErrorResponse.notificationError([String? message]) {
+  factory NotifyChannelErrorResponse.notificationError() {
     return NotifyChannelErrorResponse(
       errorCode: NotifyAcceptanceErrorCodes.notificationError.value,
-      errorMessage: ErrorHelper.getNotificationErrorMessage(message),
+      errorMessage: ErrorHelper.getNotificationErrorMessage(),
     );
   }
 

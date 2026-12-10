@@ -37,12 +37,10 @@ class NotifyAcceptanceGroupErrorResponse {
     );
   }
 
-  factory NotifyAcceptanceGroupErrorResponse.notificationError([
-    String? message,
-  ]) {
+  factory NotifyAcceptanceGroupErrorResponse.notificationError() {
     return NotifyAcceptanceGroupErrorResponse(
       errorCode: NotifyAcceptanceGroupErrorCodes.notificationError.value,
-      errorMessage: ErrorHelper.getNotificationErrorMessage(message),
+      errorMessage: ErrorHelper.getNotificationErrorMessage(),
     );
   }
 

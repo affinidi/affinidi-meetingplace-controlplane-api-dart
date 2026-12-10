@@ -17,9 +17,6 @@ class AcceptanceNotFound implements Exception {
   final String message;
 }
 
-/// The authenticated DID may not act on this acceptance.
-class AcceptanceNotAuthorized implements Exception {}
-
 class AcceptanceService {
   AcceptanceService({
     required Storage storage,
@@ -41,9 +38,10 @@ class AcceptanceService {
 
   Future<Offer> acceptOffer(AcceptOfferInput input, String authDid) async {
     final deviceTokenMapping = await _deviceTokenMappingService
-        .getDeviceTokenMapping(
+        .getOwnedDeviceTokenMapping(
           devicePlatform: input.platformType,
           deviceToken: input.deviceToken,
+          authDid: authDid,
         );
 
     final offer = await _offerService.queryOfferByMnemonic(
@@ -81,7 +79,7 @@ class AcceptanceService {
   }
 
   /// Only the DID that registered the offer can finalise an acceptance of
-  /// it; throws [AcceptanceNotAuthorized] for any other DID.
+  /// it; throws [NotAuthorizedException] for any other DID.
   Future<String?> finaliseAcceptance(
     FinaliseAcceptanceInput input,
     String authDid,
@@ -98,7 +96,7 @@ class AcceptanceService {
     final offerCreatedBy = acceptance.offerCreatedBy;
     if (offerCreatedBy != null && offerCreatedBy != authDid) {
       _logger.info('Authenticated DID is not the offer creator');
-      throw AcceptanceNotAuthorized();
+      throw NotAuthorizedException();
     }
 
     final notificationChannelId = await _notificationService

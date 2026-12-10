@@ -38,7 +38,7 @@ Future<Response> notifyOutreach(
       error: e,
       stackTrace: stackTrace,
       facade: facade,
-      errorResponse: NotifyOutreachErrorResponse.notificationError(e.message),
+      errorResponse: NotifyOutreachErrorResponse.notificationError(),
     );
   } catch (e, stackTrace) {
     facade.logError(

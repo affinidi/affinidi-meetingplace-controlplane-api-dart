@@ -27,6 +27,10 @@ Future<Response> acceptOfferGroup(
     return Response.ok(AcceptOfferGroupResponse.fromOffer(offer).toString());
   } on RequestValidationException catch (e) {
     return Response.badRequest(body: e.toString());
+  } on NotAuthorizedException {
+    return Response.forbidden(
+      AcceptOfferGroupErrorResponse.permissionDenied().toString(),
+    );
   } on OfferNotFound {
     facade.logInfo('Offer not found');
     return Response.notFound(

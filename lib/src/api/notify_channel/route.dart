@@ -37,7 +37,7 @@ Future<Response> notifyChannel(
       error: e,
       stackTrace: stackTrace,
       facade: facade,
-      errorResponse: NotifyChannelErrorResponse.notificationError(e.message),
+      errorResponse: NotifyChannelErrorResponse.notificationError(),
     );
   } catch (e, stackTrace) {
     facade.logError(

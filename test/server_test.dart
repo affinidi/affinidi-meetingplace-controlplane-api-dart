@@ -302,8 +302,8 @@ void main() {
         '$apiEndpoint/v1/accept-offer',
         data: getAcceptOfferRequest(
           did: BobDevice.offerAcceptanceDid,
-          deviceToken: BobDevice.deviceToken,
-          platformType: BobDevice.platformType,
+          deviceToken: AliceDevice.deviceToken,
+          platformType: AliceDevice.platformType,
           mnemonic: registerOfferResponse.data['mnemonic'],
         ).toJson(),
         options: Options(
@@ -357,8 +357,8 @@ void main() {
         '$apiEndpoint/v1/accept-offer',
         data: getAcceptOfferRequest(
           did: BobDevice.offerAcceptanceDid,
-          deviceToken: BobDevice.deviceToken,
-          platformType: BobDevice.platformType,
+          deviceToken: AliceDevice.deviceToken,
+          platformType: AliceDevice.platformType,
           mnemonic: 'does not exist',
         ).toJson(),
         options: Options(
@@ -399,8 +399,8 @@ void main() {
       '$apiEndpoint/v1/accept-offer',
       data: getAcceptOfferRequest(
         did: BobDevice.offerAcceptanceDid,
-        deviceToken: BobDevice.deviceToken,
-        platformType: BobDevice.platformType,
+        deviceToken: AliceDevice.deviceToken,
+        platformType: AliceDevice.platformType,
         mnemonic: registerOfferResponse.data['mnemonic'],
       ).toJson(),
       options: Options(
@@ -462,8 +462,8 @@ void main() {
       '$apiEndpoint/v1/accept-offer-group',
       data: getAcceptOfferGroupRequest(
         did: BobDevice.offerAcceptanceDid,
-        deviceToken: BobDevice.deviceToken,
-        platformType: BobDevice.platformType,
+        deviceToken: AliceDevice.deviceToken,
+        platformType: AliceDevice.platformType,
         mnemonic: registerOfferResponse.data['mnemonic'],
       ).toJson(),
       options: Options(
@@ -535,8 +535,8 @@ void main() {
       '$apiEndpoint/v1/accept-offer-group',
       data: getAcceptOfferGroupRequest(
         did: BobDevice.offerAcceptanceDid,
-        deviceToken: BobDevice.deviceToken,
-        platformType: BobDevice.platformType,
+        deviceToken: AliceDevice.deviceToken,
+        platformType: AliceDevice.platformType,
         mnemonic: registerOfferResponse.data['mnemonic'],
       ).toJson(),
       options: Options(
@@ -670,8 +670,8 @@ void main() {
       '$apiEndpoint/v1/accept-offer',
       data: getAcceptOfferRequest(
         did: BobDevice.offerAcceptanceDid,
-        deviceToken: BobDevice.deviceToken,
-        platformType: BobDevice.platformType,
+        deviceToken: AliceDevice.deviceToken,
+        platformType: AliceDevice.platformType,
         mnemonic: registerOfferResponse.data['mnemonic'],
       ).toJson(),
       options: Options(
@@ -759,8 +759,8 @@ void main() {
         '$apiEndpoint/v1/accept-offer',
         data: getAcceptOfferRequest(
           did: BobDevice.offerAcceptanceDid,
-          deviceToken: BobDevice.deviceToken,
-          platformType: BobDevice.platformType,
+          deviceToken: AliceDevice.deviceToken,
+          platformType: AliceDevice.platformType,
           mnemonic: registerOfferResponse.data['mnemonic'],
         ).toJson(),
         options: Options(
@@ -2807,8 +2807,8 @@ void main() {
       '$apiEndpoint/v1/accept-offer-group',
       data: getAcceptOfferGroupRequest(
         did: BobDevice.offerAcceptanceDid,
-        deviceToken: BobDevice.deviceToken,
-        platformType: BobDevice.platformType,
+        deviceToken: AliceDevice.deviceToken,
+        platformType: AliceDevice.platformType,
         mnemonic: registerOfferResponse.data['mnemonic'],
       ).toJson(),
       options: Options(
@@ -3236,8 +3236,8 @@ void main() {
         '$apiEndpoint/v1/accept-offer-group',
         data: getAcceptOfferGroupRequest(
           did: BobDevice.offerAcceptanceDid,
-          deviceToken: BobDevice.deviceToken,
-          platformType: BobDevice.platformType,
+          deviceToken: AliceDevice.deviceToken,
+          platformType: AliceDevice.platformType,
           mnemonic: registerOfferResponse.data['mnemonic'],
         ).toJson(),
         options: Options(

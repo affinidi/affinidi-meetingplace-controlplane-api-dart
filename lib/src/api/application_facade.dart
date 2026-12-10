@@ -57,8 +57,7 @@ import '../core/entity/device_token_mapping.dart';
 import '../core/service/device_mapping/device_token_mapping_service.dart';
 import '../core/entity/notification_channel.dart';
 import '../core/entity/notification_item.dart';
-import '../core/service/notification/notification_service.dart'
-    hide NotAuthorizedException;
+import '../core/service/notification/notification_service.dart';
 import '../core/service/offer/register_offer_input.dart';
 import '../core/service/oob/create_oob_input.dart';
 import '../core/service/oob/oob_service.dart';
@@ -210,8 +209,9 @@ class ApplicationFacade {
     String authDid,
   ) async {
     final deviceTokenMapping = await _deviceTokenMappingService
-        .getDeviceTokenMapping(
+        .getOwnedDeviceTokenMapping(
           devicePlatform: request.platformType,
+          authDid: authDid,
           deviceToken: request.deviceToken,
         );
 
@@ -457,15 +457,11 @@ class ApplicationFacade {
     String authDid,
   ) async {
     final deviceTokenMapping = await _deviceTokenMappingService
-        .getDeviceTokenMapping(
+        .getOwnedDeviceTokenMapping(
           devicePlatform: request.platformType,
           deviceToken: request.deviceToken,
+          authDid: authDid,
         );
-
-    if (deviceTokenMapping.createdBy != null &&
-        deviceTokenMapping.createdBy != authDid) {
-      throw NotAuthorizedException();
-    }
 
     final deviceHash = _deviceTokenMappingService.generateDeviceHash(
       deviceTokenMapping.platformEndpointArn,
@@ -479,15 +475,11 @@ class ApplicationFacade {
     String authDid,
   ) async {
     final deviceTokenMapping = await _deviceTokenMappingService
-        .getDeviceTokenMapping(
+        .getOwnedDeviceTokenMapping(
           devicePlatform: request.platformType,
           deviceToken: request.deviceToken,
+          authDid: authDid,
         );
-
-    if (deviceTokenMapping.createdBy != null &&
-        deviceTokenMapping.createdBy != authDid) {
-      throw NotAuthorizedException();
-    }
 
     String deviceHash = _deviceTokenMappingService.generateDeviceHash(
       deviceTokenMapping.platformEndpointArn,

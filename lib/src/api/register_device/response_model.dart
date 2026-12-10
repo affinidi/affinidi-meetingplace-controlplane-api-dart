@@ -37,13 +37,6 @@ class RegisterDeviceResponse {
     );
   }
 
-  factory RegisterDeviceResponse.permissionDenied() {
-    return RegisterDeviceResponse(
-      status: ResponseStatus.error.value,
-      message: 'Permission denied',
-    );
-  }
-
   RegisterDeviceResponse({
     required this.status,
     required this.message,

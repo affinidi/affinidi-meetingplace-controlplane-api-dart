@@ -1,4 +1,4 @@
-import '../../core/service/notification/notification_service.dart';
+import '../../core/service/not_authorized_exception.dart';
 import '../request_validation_exception.dart';
 import 'request_model.dart';
 import 'response_error_model.dart';

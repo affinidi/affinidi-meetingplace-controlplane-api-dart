@@ -26,14 +26,15 @@ import 'package:uuid/uuid.dart';
 
 import 'notify_group_membership_finalised_input.dart';
 import 'notify_outreach_input.dart';
+import '../not_authorized_exception.dart';
+
+export '../not_authorized_exception.dart';
 
 const oneMessage = 1;
 
 class NotificationItemPayloadMissing implements Exception {}
 
 class NotificationChannelNotFound implements Exception {}
-
-class NotAuthorizedException implements Exception {}
 
 class NotificationService {
   NotificationService({
@@ -100,17 +101,11 @@ class NotificationService {
     }
 
     final deviceTokenMapping = await _deviceTokenMappingService
-        .getDeviceTokenMapping(
+        .getOwnedDeviceTokenMapping(
           devicePlatform: input.platformType,
           deviceToken: input.deviceToken,
+          authDid: authDid,
         );
-
-    // Mappings stored before owners were recorded have none.
-    if (deviceTokenMapping.createdBy != null &&
-        deviceTokenMapping.createdBy != authDid) {
-      _logger.info('device token is registered to another DID');
-      throw NotAuthorizedException();
-    }
 
     return _storage.create(
       NotificationChannel(

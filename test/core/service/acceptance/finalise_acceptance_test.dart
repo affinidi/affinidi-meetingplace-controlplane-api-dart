@@ -132,10 +132,7 @@ void main() {
   test('another DID cannot finalise and nothing is sent', () async {
     await storeAcceptance(offerCreatedBy: _publisher);
 
-    await expectLater(
-      finalise(_other),
-      throwsA(isA<AcceptanceNotAuthorized>()),
-    );
+    await expectLater(finalise(_other), throwsA(isA<NotAuthorizedException>()));
     expect(notificationService.calls, isEmpty);
   });
 
@@ -144,7 +141,7 @@ void main() {
 
     await expectLater(
       finalise(_acceptor),
-      throwsA(isA<AcceptanceNotAuthorized>()),
+      throwsA(isA<NotAuthorizedException>()),
     );
   });
 
@@ -200,9 +197,55 @@ void main() {
 
       await expectLater(
         finalise(_other),
-        throwsA(isA<AcceptanceNotAuthorized>()),
+        throwsA(isA<NotAuthorizedException>()),
       );
       expect(await finalise(_publisher), 'notification-token');
+    },
+  );
+
+  test(
+    'accepting an offer with a device registered to another DID fails',
+    () async {
+      offerService.offer = Offer(
+        ttl: null,
+        id: 'offer-id',
+        name: 'offer',
+        description: '',
+        offerType: OfferType.chat,
+        didcommMessage: '',
+        contactCard: '',
+        platformEndpointArn: 'publisher-endpoint',
+        platformType: PlatformType.PUSH_NOTIFICATION,
+        mediatorDid: 'did:web:mediator',
+        mediatorEndpoint: 'https://mediator',
+        mediatorWSSEndpoint: 'wss://mediator',
+        mnemonic: _mnemonic,
+        offerLink: _offerLink,
+        contactAttributes: 0,
+        createdBy: _publisher,
+      );
+      await deviceTokenMappingService.createMapping(
+        RegisterDeviceInput(
+          deviceToken: 'publisher-device',
+          platformType: PlatformType.PUSH_NOTIFICATION,
+          platformEndpointArn: 'publisher-endpoint',
+        ),
+        _publisher,
+      );
+
+      await expectLater(
+        service.acceptOffer(
+          AcceptOfferInput(
+            acceptOfferAsDid: _acceptDid,
+            mnemonic: _mnemonic,
+            deviceToken: 'publisher-device',
+            platformType: PlatformType.PUSH_NOTIFICATION,
+            contactCard: '',
+          ),
+          _acceptor,
+        ),
+        throwsA(isA<NotAuthorizedException>()),
+      );
     },
   );
 }

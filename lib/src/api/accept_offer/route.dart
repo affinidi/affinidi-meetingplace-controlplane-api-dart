@@ -23,6 +23,10 @@ Future<Response> acceptOffer(Request request, ApplicationFacade facade) async {
     return Response.ok(AcceptOfferResponse.fromOffer(offer).toString());
   } on RequestValidationException catch (e) {
     return Response.badRequest(body: e.toString());
+  } on NotAuthorizedException {
+    return Response.forbidden(
+      AcceptOfferErrorResponse.permissionDenied().toString(),
+    );
   } on OfferNotFound {
     facade.logInfo('Offer not found');
     return Response.notFound(

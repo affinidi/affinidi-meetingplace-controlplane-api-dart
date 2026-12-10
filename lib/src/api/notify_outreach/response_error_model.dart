@@ -29,10 +29,10 @@ class NotifyOutreachErrorResponse {
     );
   }
 
-  factory NotifyOutreachErrorResponse.notificationError([String? message]) {
+  factory NotifyOutreachErrorResponse.notificationError() {
     return NotifyOutreachErrorResponse(
       errorCode: NotifyOutreachErrorCodes.notificationError.value,
-      errorMessage: ErrorHelper.getNotificationErrorMessage(message),
+      errorMessage: ErrorHelper.getNotificationErrorMessage(),
     );
   }
 

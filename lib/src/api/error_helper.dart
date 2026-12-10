@@ -22,10 +22,10 @@ class ErrorHelper {
   }
 
   /// The same message for every failure. The underlying error is logged by
-  /// [handleDeviceNotificationError] but not returned: it can come from
-  /// resolving a caller-chosen DID or connecting to its host, and would tell
-  /// the caller about internal hosts and network behaviour.
-  static String getNotificationErrorMessage([String? message]) {
+  /// [handleDeviceNotificationError] but deliberately not accepted here: it
+  /// can come from resolving a caller-chosen DID or connecting to its host,
+  /// and would tell the caller about internal hosts and network behaviour.
+  static String getNotificationErrorMessage() {
     return 'Unable to send notification: upstream provider returned an error.';
   }
 }

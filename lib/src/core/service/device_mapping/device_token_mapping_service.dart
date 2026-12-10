@@ -6,14 +6,12 @@ import '../../storage/storage.dart';
 import '../../../utils/hash.dart';
 import '../../../utils/platform_type.dart';
 import '../../entity/device_token_mapping.dart';
+import '../not_authorized_exception.dart';
 
 class DeviceTokenMappingNotFound implements Exception {
   DeviceTokenMappingNotFound(this.message);
   final String message;
 }
-
-/// The device token is already registered by another DID.
-class DeviceTokenRegisteredToAnotherDid implements Exception {}
 
 class DeviceTokenMappingService {
   DeviceTokenMappingService(this._storage);
@@ -45,7 +43,31 @@ class DeviceTokenMappingService {
     return deviceTokenMapping;
   }
 
-  /// Throws [DeviceTokenRegisteredToAnotherDid] if [deviceToken] is already
+  /// Returns the mapping for [deviceToken] if [authDid] may use it, that is
+  /// if [authDid] registered it.
+  ///
+  /// Use this wherever a caller names a device that notifications will be
+  /// sent to, so a DID cannot direct notifications to someone else's device.
+  /// Mappings stored before owners were recorded have none and are allowed.
+  ///
+  /// Throws [NotAuthorizedException] if another DID registered the token, and
+  /// [DeviceTokenMappingNotFound] if it is not registered.
+  Future<DeviceTokenMapping> getOwnedDeviceTokenMapping({
+    required PlatformType devicePlatform,
+    required String deviceToken,
+    required String authDid,
+  }) async {
+    final deviceTokenMapping = await getDeviceTokenMapping(
+      devicePlatform: devicePlatform,
+      deviceToken: deviceToken,
+    );
+    if (!_mayBeUsedBy(deviceTokenMapping, authDid)) {
+      throw NotAuthorizedException();
+    }
+    return deviceTokenMapping;
+  }
+
+  /// Throws [NotAuthorizedException] if [deviceToken] is already
   /// registered by a DID other than [authDid].
   ///
   /// Call this before any side effect of a registration (such as creating a
@@ -64,8 +86,8 @@ class DeviceTokenMappingService {
       ),
       DeviceTokenMapping.fromJson,
     );
-    if (existing != null && !_canBeRegisteredBy(existing, authDid)) {
-      throw DeviceTokenRegisteredToAnotherDid();
+    if (existing != null && !_mayBeUsedBy(existing, authDid)) {
+      throw NotAuthorizedException();
     }
   }
 
@@ -77,7 +99,7 @@ class DeviceTokenMappingService {
   /// Mappings stored before owners were recorded have no owner and are
   /// claimed by the next DID that registers them.
   ///
-  /// Throws [DeviceTokenRegisteredToAnotherDid] if another DID owns the token.
+  /// Throws [NotAuthorizedException] if another DID owns the token.
   Future<DeviceTokenMapping> createMapping(
     RegisterDeviceInput input,
     String authDid,
@@ -107,19 +129,19 @@ class DeviceTokenMappingService {
           DeviceTokenMapping.entityName,
           mapping.deviceId,
           DeviceTokenMapping.fromJson,
-          conditionFn: (existing) => _canBeRegisteredBy(existing, authDid),
+          conditionFn: (existing) => _mayBeUsedBy(existing, authDid),
           updateFn: (_) => mapping,
         );
         if (updated != null) return updated;
       } on ConditionalUpdateFailed {
-        throw DeviceTokenRegisteredToAnotherDid();
+        throw NotAuthorizedException();
       }
     }
 
     throw StateError('Device token mapping changed during registration');
   }
 
-  bool _canBeRegisteredBy(DeviceTokenMapping existing, String authDid) =>
+  bool _mayBeUsedBy(DeviceTokenMapping existing, String authDid) =>
       existing.createdBy == null || existing.createdBy == authDid;
 
   String generateDeviceHash(String platformEndpointArn) {
