@@ -1,3 +1,4 @@
+import '../../core/service/device_mapping/device_token_mapping_service.dart';
 import '../request_validation_exception.dart';
 import 'request_model.dart';
 import 'response_model.dart';
@@ -27,6 +28,10 @@ Future<Response> registerDevice(
     );
   } on RequestValidationException catch (e) {
     return Response.badRequest(body: e.toString());
+  } on DeviceTokenRegisteredToAnotherDid {
+    return Response.forbidden(
+      RegisterDeviceResponse.permissionDenied().toString(),
+    );
   } catch (e, stackTrace) {
     facade.logError(
       'Error on register device',

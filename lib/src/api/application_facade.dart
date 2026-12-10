@@ -325,6 +325,12 @@ class ApplicationFacade {
     RegisterDeviceRequest request,
     String authDid,
   ) async {
+    await _deviceTokenMappingService.ensureCanRegister(
+      devicePlatform: request.platformType,
+      deviceToken: request.deviceToken,
+      authDid: authDid,
+    );
+
     if (request.platformType == PlatformType.DIDCOMM) {
       return _deviceTokenMappingService.createMapping(
         RegisterDeviceInput(

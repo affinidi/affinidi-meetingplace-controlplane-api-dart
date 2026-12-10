@@ -1942,6 +1942,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/RegisterDeviceOK"
+        "403":
+          description: The device token is already registered by another DID.
   /v1/register-offer:
     post:
       operationId: registerOfferToConnect
