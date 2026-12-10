@@ -8,6 +8,7 @@ import 'package:meeting_place_control_plane_api/src/core/service/device_mapping/
 import 'package:meeting_place_control_plane_api/src/core/service/offer/offer_service.dart';
 import 'package:meeting_place_control_plane_api/src/core/service/offer/register_offer_input.dart';
 import 'package:meeting_place_control_plane_api/src/core/storage/storage.dart';
+import 'package:meeting_place_control_plane_api/src/utils/hash.dart';
 import 'package:meeting_place_control_plane_api/src/utils/platform_type.dart';
 import 'package:test/test.dart';
 
@@ -31,10 +32,23 @@ class _RecordingLogger implements Logger {
       _record(message, error);
 }
 
-/// Stores nothing: registration only needs `create` to hand the offer back.
-class _CreateOnlyStorage implements Storage {
+/// Keeps created entities by id, which is all registering and looking up an
+/// offer without limits needs.
+class _InMemoryOfferStorage implements Storage {
+  final _entities = <String, Entity>{};
+
   @override
-  Future<T> create<T extends Entity>(T object) async => object;
+  Future<T> create<T extends Entity>(T object) async {
+    _entities[object.getId()] = object;
+    return object;
+  }
+
+  @override
+  Future<T?> findOneById<T extends Entity>(
+    String entityName,
+    String id,
+    EntityFromJson<T> fromJson,
+  ) async => _entities[id] as T?;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -58,6 +72,7 @@ class _FakeDeviceTokenMappingService implements DeviceTokenMappingService {
 
 const _publisher = 'did:key:publisher';
 const _deviceToken = 'publisher-device';
+const _hashSecret = 'test-hash-secret';
 
 void main() {
   late _RecordingLogger logger;
@@ -65,33 +80,35 @@ void main() {
 
   setUpAll(() async {
     await Config().loadConfig('test');
-    Config().registerSecret('hashSecret', {'secret': 'test-hash-secret'});
+    Config().registerSecret('hashSecret', {'secret': _hashSecret});
   });
 
   setUp(() {
     logger = _RecordingLogger();
     service = OfferService(
-      storage: _CreateOnlyStorage(),
+      storage: _InMemoryOfferStorage(),
       deviceTokenMappingService: _FakeDeviceTokenMappingService(),
       logger: logger,
     );
   });
 
-  RegisterOfferInput input({String? customPhrase}) => RegisterOfferInput(
-    offerName: 'name',
-    offerDescription: 'description',
-    offerType: OfferType.unspecified,
-    didcommMessage: 'message',
-    contactCard: 'card',
-    deviceToken: _deviceToken,
-    platformType: PlatformType.PUSH_NOTIFICATION,
-    mediatorDid: 'did:web:mediator',
-    mediatorEndpoint: 'https://mediator',
-    mediatorWSSEndpoint: 'wss://mediator',
-    contactAttributes: 0,
-    transport: Transport.didcomm,
-    customPhrase: customPhrase,
-  );
+  RegisterOfferInput input({String? customPhrase, String? validUntil}) =>
+      RegisterOfferInput(
+        offerName: 'name',
+        offerDescription: 'description',
+        offerType: OfferType.unspecified,
+        didcommMessage: 'message',
+        contactCard: 'card',
+        deviceToken: _deviceToken,
+        platformType: PlatformType.PUSH_NOTIFICATION,
+        mediatorDid: 'did:web:mediator',
+        mediatorEndpoint: 'https://mediator',
+        mediatorWSSEndpoint: 'wss://mediator',
+        contactAttributes: 0,
+        transport: Transport.didcomm,
+        customPhrase: customPhrase,
+        validUntil: validUntil,
+      );
 
   // The mnemonic lets anyone who knows it query or claim the offer.
   test('does not log a custom mnemonic', () async {
@@ -107,6 +124,40 @@ void main() {
   test('does not log a generated mnemonic', () async {
     final offer = await service.registerOffer(input(), _publisher);
 
+    expect(logger.messages, everyElement(isNot(contains(offer.mnemonic))));
+  });
+
+  // Lookups log the offer id, a keyed hash of the mnemonic, so failed
+  // attempts can be traced without the secret.
+  test('logs an unknown offer by its id, not its mnemonic', () async {
+    const mnemonic = 'unknown offer phrase';
+
+    final offer = await service.queryOfferByMnemonic(
+      OfferAccessType.claim,
+      mnemonic,
+    );
+
+    expect(offer, isNull);
+    expect(
+      logger.messages,
+      contains('Offer not found: ${generateHashedId(mnemonic, _hashSecret)}'),
+    );
+    expect(logger.messages, everyElement(isNot(contains(mnemonic))));
+  });
+
+  test('logs an expired offer by its id, not its mnemonic', () async {
+    final offer = await service.registerOffer(
+      input(validUntil: '2000-01-01T00:00:00Z'),
+      _publisher,
+    );
+    logger.messages.clear();
+
+    await expectLater(
+      service.queryOfferByMnemonic(OfferAccessType.claim, offer.mnemonic),
+      throwsA(isA<OfferExpired>()),
+    );
+
+    expect(logger.messages, contains('Offer expired: ${offer.id}'));
     expect(logger.messages, everyElement(isNot(contains(offer.mnemonic))));
   });
 }

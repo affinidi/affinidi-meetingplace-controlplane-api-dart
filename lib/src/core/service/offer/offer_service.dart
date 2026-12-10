@@ -189,6 +189,9 @@ class OfferService {
       );
 
       if (offer == null) {
+        // The id is a keyed hash of the mnemonic: it identifies the offer in
+        // the logs without revealing the mnemonic.
+        _logger.info('Offer not found: $offerId');
         return null;
       }
 
@@ -219,6 +222,7 @@ class OfferService {
     }
 
     if (_hasOfferExpired(offer, OfferAccessType.claim)) {
+      _logger.info('Offer expired: ${offer.id}');
       throw OfferExpired();
     }
 
