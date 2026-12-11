@@ -49,7 +49,7 @@ class AcceptanceService {
     );
 
     if (offer == null) {
-      throw OfferNotFound(mnemonic: input.mnemonic);
+      throw OfferNotFound();
     }
 
     final acceptanceId = _generateId(

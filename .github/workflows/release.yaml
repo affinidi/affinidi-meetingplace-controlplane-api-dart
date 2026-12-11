@@ -3,33 +3,45 @@ on:
   push:
     branches:
       - main
+# The workflow token only checks out the code; the release tag is pushed with
+# the release-bot App token.
+permissions:
+  contents: read
 jobs:
   release:
     runs-on: ubuntu-24.04
     environment: 'main'
     steps:
-      # https://github.com/actions/create-github-app-token
-      - name: Generate token from app token #https://github.com/tibdex/github-app-token
-        id: generate_token
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
-          private-key: ${{ secrets.RELEASE_BOT_PKEY }}
-      - uses: actions/checkout@v4
+      # The release-bot token can push to main and create tags, so it is
+      # created only after dependencies are installed and is never stored in
+      # the workspace: install-time code can't read it from .git/config.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-          token: ${{ steps.generate_token.outputs.token }}
+          persist-credentials: false
       - name: configure git
         run: |
           echo "GITHUB_ACTOR=${GITHUB_ACTOR}"
           git config user.name "${GITHUB_ACTOR}"
           git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "lts/*"
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+
+      # https://github.com/actions/create-github-app-token
+      - name: Generate token from app token #https://github.com/tibdex/github-app-token
+        id: generate_token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PKEY }}
+          # semantic-release runs all its packages with this token. It only
+          # needs to push: a dry-run push to main, then the release tag and
+          # its git note.
+          permission-contents: write
       - run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}

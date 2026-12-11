@@ -20,21 +20,15 @@ enum OfferAccessType { claim, query, queryNoLimits }
 
 class OfferCreationFailed implements Exception {}
 
-class OfferNotFound implements Exception {
-  OfferNotFound({required this.mnemonic});
-
-  final String mnemonic;
-}
+// The offer exceptions carry no mnemonic: it is the bearer secret that lets
+// anyone query or claim the offer, so it must not reach the logs.
+class OfferNotFound implements Exception {}
 
 class OfferLinkMismatch implements Exception {}
 
 class NotAuthorizedException implements Exception {}
 
-class OfferExpired implements Exception {
-  OfferExpired({required this.mnemonic});
-
-  final String mnemonic;
-}
+class OfferExpired implements Exception {}
 
 class OfferExists implements Exception {}
 
@@ -81,7 +75,6 @@ class OfferService {
         );
 
     final mnemonic = _getMnemonic(input.customPhrase);
-    _logger.info('using mnemonic for offer registration: $mnemonic');
 
     DateTime? ttl;
     if (validUntil != null) {
@@ -149,8 +142,8 @@ class OfferService {
     );
 
     if (offer == null) {
-      _logger.info('Offer not found');
-      throw OfferNotFound(mnemonic: input.mnemonic);
+      _logger.info('Offer not found: $offerId');
+      throw OfferNotFound();
     }
 
     if (offer.offerLink != input.offerLink) {
@@ -196,6 +189,9 @@ class OfferService {
       );
 
       if (offer == null) {
+        // The id is a keyed hash of the mnemonic: it identifies the offer in
+        // the logs without revealing the mnemonic.
+        _logger.info('Offer not found: $offerId');
         return null;
       }
 
@@ -226,7 +222,8 @@ class OfferService {
     }
 
     if (_hasOfferExpired(offer, OfferAccessType.claim)) {
-      throw OfferExpired(mnemonic: offer.mnemonic);
+      _logger.info('Offer expired: ${offer.id}');
+      throw OfferExpired();
     }
 
     _logger.info('Remaining offer limits:');
@@ -365,8 +362,8 @@ class OfferService {
     );
 
     if (offer == null) {
-      _logger.info('Offer not found');
-      throw OfferNotFound(mnemonic: mnemonic);
+      _logger.info('Offer not found: $offerId');
+      throw OfferNotFound();
     }
 
     return offer;

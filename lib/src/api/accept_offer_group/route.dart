@@ -27,13 +27,13 @@ Future<Response> acceptOfferGroup(
     return Response.ok(AcceptOfferGroupResponse.fromOffer(offer).toString());
   } on RequestValidationException catch (e) {
     return Response.badRequest(body: e.toString());
-  } on OfferNotFound catch (e) {
-    facade.logInfo('Offer not found for mnemonic: ${e.mnemonic}');
+  } on OfferNotFound {
+    facade.logInfo('Offer not found');
     return Response.notFound(
       AcceptOfferErrorResponse.offerNotFound().toString(),
     );
-  } on OfferExpired catch (e) {
-    facade.logInfo('Invalid offer with mnemonic: ${e.mnemonic}');
+  } on OfferExpired {
+    facade.logInfo('Offer expired');
     return Response.badRequest(
       body: AcceptOfferErrorResponse.offerInvalid().toString(),
     );
