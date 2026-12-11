@@ -14,6 +14,10 @@ jobs:
     # Pinned to a commit: this workflow receives the repository's secrets,
     # so a branch ref would hand them to whatever is pushed there next.
     # main as of 2026-11-25 ("ci: move workflow actions to Node 24 releases").
+    # This pins pipeline-dart only: at this commit it still calls
+    # pipeline-security's dart-scanner at @main with `secrets: inherit`.
+    # Pinning that, and passing only the Snyk secrets the scanner reads
+    # instead of `secrets: inherit` here, needs a pipeline-dart change.
     uses: affinidi/pipeline-dart/.github/workflows/check.yaml@09fa35547ead0582193a159eef0ef6d7cab6764c
     secrets: inherit
     with:
