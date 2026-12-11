@@ -1,4 +1,3 @@
-import 'package:aws_kms_api/kms-2014-11-01.dart';
 import 'package:aws_secretsmanager_api/secretsmanager-2017-10-17.dart' as aws;
 
 import '../../core/config/env_config.dart';
@@ -8,7 +7,7 @@ import '../credentials_manager/aws_credentials_manager.dart';
 class AWSSecretManager implements SecretProvider {
   AWSSecretManager._({
     required String region,
-    required AwsClientCredentials credentials,
+    required aws.AwsClientCredentials credentials,
   }) : _credentials = credentials {
     secretManager = aws.SecretsManager(
       region: region,
