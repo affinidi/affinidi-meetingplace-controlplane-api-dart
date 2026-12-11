@@ -3,11 +3,12 @@ name: Pull Request Checks
 on:
   pull_request:
 
-# Caps the token of the called workflows: they check out the code and post
-# the coverage report as a PR comment.
+# Caps the token of the called workflows, which only check out the code.
+# The coverage step finds no report today, so it posts no PR comment; grant
+# pull-requests: write once it does.
 permissions:
   contents: read
-  pull-requests: write
+  pull-requests: read
 
 jobs:
   dart-pipeline:
