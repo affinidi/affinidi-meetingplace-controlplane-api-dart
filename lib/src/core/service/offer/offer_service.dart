@@ -15,6 +15,9 @@ import '../../../utils/hash.dart';
 import '../../../utils/mnemonic.dart';
 import '../../../utils/ttl.dart';
 import 'package:uuid/uuid.dart';
+import '../not_authorized_exception.dart';
+
+export '../not_authorized_exception.dart';
 
 enum OfferAccessType { claim, query, queryNoLimits }
 
@@ -25,8 +28,6 @@ class OfferCreationFailed implements Exception {}
 class OfferNotFound implements Exception {}
 
 class OfferLinkMismatch implements Exception {}
-
-class NotAuthorizedException implements Exception {}
 
 class OfferExpired implements Exception {}
 
@@ -69,9 +70,10 @@ class OfferService {
     _logger.info('Offer valid until: $validUntil');
 
     final deviceTokenMapping = await _deviceTokenMappingService
-        .getDeviceTokenMapping(
+        .getOwnedDeviceTokenMapping(
           devicePlatform: input.platformType,
           deviceToken: input.deviceToken,
+          authDid: authDid,
         );
 
     final mnemonic = _getMnemonic(input.customPhrase);
@@ -231,6 +233,17 @@ class OfferService {
     _logger.info('- [queries]: ${offer.queryCount} / ${offer.maximumQueries}');
 
     return offer;
+  }
+
+  /// Returns the stored offer for [mnemonic] without counting it as a query
+  /// or claim and without checking expiry, or null if there is none. For
+  /// authorisation checks on an offer that may have expired since.
+  Future<Offer?> findOfferByMnemonic(String mnemonic) {
+    return _storage.findOneById(
+      Offer.entityName,
+      _generateId(mnemonic),
+      Offer.fromJson,
+    );
   }
 
   Future<Offer?> queryOfferByMnemonic(

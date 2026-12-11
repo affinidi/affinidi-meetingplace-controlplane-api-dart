@@ -7,7 +7,8 @@ part 'response_error_model.g.dart';
 enum AcceptOfferErrorCodes {
   notFound('NOT_FOUND'),
   invalid('INVALID_OFFER'),
-  claimLimitExceeded('CLAIM_LIMIT_EXCEEDED');
+  claimLimitExceeded('CLAIM_LIMIT_EXCEEDED'),
+  permissionDenied('permission_denied');
 
   const AcceptOfferErrorCodes(this.value);
 
@@ -16,6 +17,13 @@ enum AcceptOfferErrorCodes {
 
 @JsonSerializable()
 class AcceptOfferErrorResponse {
+  factory AcceptOfferErrorResponse.permissionDenied() {
+    return AcceptOfferErrorResponse(
+      errorCode: AcceptOfferErrorCodes.permissionDenied.value,
+      errorMessage: 'Requester is not allowed to use this device token',
+    );
+  }
+
   factory AcceptOfferErrorResponse.claimLimitExceeded() {
     return AcceptOfferErrorResponse(
       errorCode: AcceptOfferErrorCodes.claimLimitExceeded.value,

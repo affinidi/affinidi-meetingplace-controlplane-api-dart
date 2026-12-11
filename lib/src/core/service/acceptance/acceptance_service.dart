@@ -38,9 +38,10 @@ class AcceptanceService {
 
   Future<Offer> acceptOffer(AcceptOfferInput input, String authDid) async {
     final deviceTokenMapping = await _deviceTokenMappingService
-        .getDeviceTokenMapping(
+        .getOwnedDeviceTokenMapping(
           devicePlatform: input.platformType,
           deviceToken: input.deviceToken,
+          authDid: authDid,
         );
 
     final offer = await _offerService.queryOfferByMnemonic(
@@ -70,12 +71,15 @@ class AcceptanceService {
       mediatorEndpoint: offer.mediatorEndpoint,
       mediatorWSSEndpoint: offer.mediatorWSSEndpoint,
       createdBy: authDid,
+      offerCreatedBy: offer.createdBy,
     );
 
     await _storage.create(acceptance);
     return offer;
   }
 
+  /// Only the DID that registered the offer can finalise an acceptance of
+  /// it; throws [NotAuthorizedException] for any other DID.
   Future<String?> finaliseAcceptance(
     FinaliseAcceptanceInput input,
     String authDid,
@@ -87,6 +91,14 @@ class AcceptanceService {
         offerLink: input.offerLink,
       ),
     );
+
+    final offerCreatedBy =
+        acceptance.offerCreatedBy ??
+        await _legacyOfferCreator(input.mnemonic, acceptance);
+    if (offerCreatedBy != authDid) {
+      _logger.info('Authenticated DID is not the offer creator');
+      throw NotAuthorizedException();
+    }
 
     final notificationChannelId = await _notificationService
         .notifyFinaliseAcceptance(
@@ -101,6 +113,20 @@ class AcceptanceService {
         );
 
     return notificationChannelId;
+  }
+
+  /// Acceptances stored before the offer creator was recorded have none, so
+  /// it is read from the offer. The acceptance was found by [mnemonic], so
+  /// this is the accepted offer unless the mnemonic was reused. Null, so
+  /// finalising is refused, if the offer no longer exists or its mnemonic
+  /// now belongs to another offer.
+  Future<String?> _legacyOfferCreator(
+    String mnemonic,
+    Acceptance acceptance,
+  ) async {
+    final offer = await _offerService.findOfferByMnemonic(mnemonic);
+    if (offer == null || offer.offerLink != acceptance.offerLink) return null;
+    return offer.createdBy;
   }
 
   Future<Acceptance> queryAcceptance(QueryAcceptanceInput input) async {

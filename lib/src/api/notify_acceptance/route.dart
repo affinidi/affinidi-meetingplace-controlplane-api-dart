@@ -36,7 +36,7 @@ Future<Response> notifyAcceptance(
       error: e,
       stackTrace: stackTrace,
       facade: facade,
-      errorResponse: NotifyAcceptanceErrorResponse.notificationError(e.message),
+      errorResponse: NotifyAcceptanceErrorResponse.notificationError(),
     );
   } catch (e, stackTrace) {
     facade.logError(

@@ -19,6 +19,7 @@ Acceptance _$AcceptanceFromJson(Map<String, dynamic> json) =>
         mediatorEndpoint: json['mediatorEndpoint'] as String,
         mediatorWSSEndpoint: json['mediatorWSSEndpoint'] as String,
         createdBy: json['createdBy'] as String,
+        offerCreatedBy: json['offerCreatedBy'] as String?,
       )
       ..ttl = json['ttl'] == null ? null : DateTime.parse(json['ttl'] as String)
       ..modifiedBy = json['modifiedBy'] as String
@@ -39,6 +40,7 @@ Map<String, dynamic> _$AcceptanceToJson(Acceptance instance) =>
       'mediatorEndpoint': instance.mediatorEndpoint,
       'mediatorWSSEndpoint': instance.mediatorWSSEndpoint,
       'createdBy': instance.createdBy,
+      'offerCreatedBy': instance.offerCreatedBy,
       'modifiedBy': instance.modifiedBy,
       'createdAt': instance.createdAt,
       'modifiedAt': instance.modifiedAt,

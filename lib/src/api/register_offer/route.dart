@@ -26,6 +26,10 @@ Future<Response> registerOffer(
     return Response.ok(RegisterOfferResponse.fromOffer(offer).toString());
   } on RequestValidationException catch (e) {
     return Response.badRequest(body: e.toString());
+  } on NotAuthorizedException {
+    return Response.forbidden(
+      RegisterOfferErrorResponse.permissionDenied().toString(),
+    );
   } on InvalidOfferInput catch (e) {
     return Response.badRequest(
       body: RegisterOfferErrorResponse.invalidInput(e.message).toString(),

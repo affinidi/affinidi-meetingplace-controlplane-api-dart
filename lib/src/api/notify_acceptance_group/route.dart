@@ -40,9 +40,7 @@ Future<Response> notifyAcceptanceGroup(
       error: e,
       stackTrace: stackTrace,
       facade: facade,
-      errorResponse: NotifyAcceptanceGroupErrorResponse.notificationError(
-        e.message,
-      ),
+      errorResponse: NotifyAcceptanceGroupErrorResponse.notificationError(),
     );
   } catch (e, stackTrace) {
     facade.logError(

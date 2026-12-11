@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import '../../config/config.dart';
 import '../../entity/pending_notification.dart';
 import '../../logger/logger.dart';
@@ -25,14 +26,15 @@ import 'package:uuid/uuid.dart';
 
 import 'notify_group_membership_finalised_input.dart';
 import 'notify_outreach_input.dart';
+import '../not_authorized_exception.dart';
+
+export '../not_authorized_exception.dart';
 
 const oneMessage = 1;
 
 class NotificationItemPayloadMissing implements Exception {}
 
 class NotificationChannelNotFound implements Exception {}
-
-class NotAuthorizedException implements Exception {}
 
 class NotificationService {
   NotificationService({
@@ -50,11 +52,36 @@ class NotificationService {
   final DeviceNotificationService _deviceNotificationService;
   final Logger _logger;
 
+  /// Returns the caller's notification channel for the DID pair, creating it
+  /// if needed.
+  ///
+  /// Channels are scoped to [authDid]: another DID registering the same DID
+  /// pair gets its own channel, and an existing channel (whose id is the
+  /// notification token) is returned only to the DID that created it. The
+  /// device must not be registered to another DID.
+  ///
+  /// Throws [NotAuthorizedException] if the device is registered to another
+  /// DID.
   Future<NotificationChannel> createNotificationChannel(
     CreateNotificationChannelInput input,
     String authDid,
   ) async {
-    final notificationChannelId = _generateNotificationChannelId(
+    // Channels created before they were scoped to their creator keep their
+    // unscoped id; return such a channel to its creator so its token, which
+    // the other party already holds, keeps working.
+    final legacyNotificationChannel = await _queryNotificationChannel(
+      _generateNotificationChannelId(
+        ownerDid: input.didUsedForAcceptance,
+        theirDid: input.theirDid,
+      ),
+    );
+    if (legacyNotificationChannel?.createdBy == authDid) {
+      _logger.info('notification channel exists already');
+      return legacyNotificationChannel!;
+    }
+
+    final notificationChannelId = _generateScopedNotificationChannelId(
+      authDid: authDid,
       ownerDid: input.didUsedForAcceptance,
       theirDid: input.theirDid,
     );
@@ -64,14 +91,20 @@ class NotificationService {
     );
 
     if (existingNotificationChannel != null) {
+      // The id includes authDid, so a channel created by another DID would
+      // need a hash collision; checked anyway.
+      if (existingNotificationChannel.createdBy != authDid) {
+        throw NotAuthorizedException();
+      }
       _logger.info('notification channel exists already');
       return existingNotificationChannel;
     }
 
     final deviceTokenMapping = await _deviceTokenMappingService
-        .getDeviceTokenMapping(
+        .getOwnedDeviceTokenMapping(
           devicePlatform: input.platformType,
           deviceToken: input.deviceToken,
+          authDid: authDid,
         );
 
     return _storage.create(
@@ -539,6 +572,19 @@ class NotificationService {
     required String theirDid,
   }) {
     return generateHashedId('${ownerDid}_$theirDid', Config().hashSecret());
+  }
+
+  /// A JSON array is unambiguous even though DIDs can contain `_`, and its
+  /// input never equals an unscoped id's input, which starts with `did:`.
+  String _generateScopedNotificationChannelId({
+    required String authDid,
+    required String ownerDid,
+    required String theirDid,
+  }) {
+    return generateHashedId(
+      jsonEncode([authDid, ownerDid, theirDid]),
+      Config().hashSecret(),
+    );
   }
 
   String _generateNotificationItemId() {

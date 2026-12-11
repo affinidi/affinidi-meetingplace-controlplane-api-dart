@@ -29,6 +29,10 @@ Future<Response> registerOfferGroup(
     );
   } on RequestValidationException catch (e) {
     return Response.badRequest(body: e.toString());
+  } on NotAuthorizedException {
+    return Response.forbidden(
+      RegisterOfferGroupErrorResponse.permissionDenied().toString(),
+    );
   } on InvalidOfferInput catch (e) {
     return Response.badRequest(
       body: RegisterOfferGroupErrorResponse.invalidInput(e.message).toString(),

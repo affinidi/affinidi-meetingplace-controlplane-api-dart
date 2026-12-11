@@ -58,14 +58,16 @@ class _InMemoryOfferStorage implements Storage {
 
 class _FakeDeviceTokenMappingService implements DeviceTokenMappingService {
   @override
-  Future<DeviceTokenMapping> getDeviceTokenMapping({
+  Future<DeviceTokenMapping> getOwnedDeviceTokenMapping({
     required PlatformType devicePlatform,
     required String deviceToken,
+    required String authDid,
   }) async => DeviceTokenMapping(
     deviceId: 'device-id',
     deviceToken: deviceToken,
     platformType: devicePlatform,
     platformEndpointArn: 'publisher-endpoint',
+    createdBy: authDid,
   );
 
   @override

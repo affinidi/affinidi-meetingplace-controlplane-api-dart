@@ -221,6 +221,16 @@ components:
           schema:
             $ref: "#/components/schemas/MatrixChallengeInput"
   responses:
+    PermissionDeniedError:
+      description: >-
+        The caller is not allowed to use a record named in the request: the
+        device token is registered to another DID, or, for finalise-acceptance,
+        the caller did not register the accepted offer. The errorMessage says
+        which.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/PermissionDeniedError"
     RegisterOfferOK:
       description: RegisterOfferOK
       content:
@@ -1303,6 +1313,19 @@ components:
         - message
         - httpStatusCode
         - traceId
+    PermissionDeniedError:
+      type: object
+      additionalProperties: false
+      properties:
+        errorCode:
+          type: string
+          enum:
+            - permission_denied
+        errorMessage:
+          type: string
+      required:
+        - errorCode
+        - errorMessage
     OfferUnprocessableEntityError:
       type: object
       additionalProperties: false
@@ -1942,6 +1965,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/RegisterDeviceOK"
+        "403":
+          $ref: "#/components/responses/PermissionDeniedError"
   /v1/register-offer:
     post:
       operationId: registerOfferToConnect
@@ -1958,6 +1983,8 @@ paths:
           $ref: "#/components/responses/RegisterOfferOK"
         "409":
           $ref: "#/components/responses/RegisterOfferToConnectConflictError"
+        "403":
+          $ref: "#/components/responses/PermissionDeniedError"
   /v1/register-offer-group:
     post:
       operationId: registerOfferToConnectGroup
@@ -1972,6 +1999,8 @@ paths:
           $ref: "#/components/responses/RegisterOfferGroupOK"
         "409":
           $ref: "#/components/responses/RegisterOfferToConnectGroupConflictError"
+        "403":
+          $ref: "#/components/responses/PermissionDeniedError"
   /v1/group-add-member:
     post:
       operationId: groupAddMember
@@ -2022,6 +2051,8 @@ paths:
           $ref: "#/components/responses/AcceptOfferOK"
         "404":
           $ref: "#/components/responses/AcceptOfferToConnectNotFoundError"
+        "403":
+          $ref: "#/components/responses/PermissionDeniedError"
   /v1/accept-offer-group:
     post:
       operationId: acceptOfferToConnectGroup
@@ -2034,6 +2065,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/AcceptOfferGroupOK"
+        "403":
+          $ref: "#/components/responses/PermissionDeniedError"
   /v1/notify-acceptance:
     post:
       operationId: notifyAcceptance
@@ -2070,6 +2103,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/FinaliseOfferOK"
+        "403":
+          $ref: "#/components/responses/PermissionDeniedError"
         "404":
           $ref: "#/components/responses/FinaliseOfferAcceptanceNotFoundError"
   /v1/query-offer:
@@ -2154,6 +2189,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/RegisterNotificationOK"
+        "403":
+          $ref: "#/components/responses/PermissionDeniedError"
   /v1/notify-channel:
     post:
       operationId: notifyChannel

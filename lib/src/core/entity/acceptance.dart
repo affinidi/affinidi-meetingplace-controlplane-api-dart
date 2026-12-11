@@ -32,6 +32,7 @@ class Acceptance extends Entity {
     required this.mediatorEndpoint,
     required this.mediatorWSSEndpoint,
     required this.createdBy,
+    this.offerCreatedBy,
   }) {
     createdAt = nowUtc().toIso8601String();
     modifiedAt = nowUtc().toIso8601String();
@@ -57,6 +58,11 @@ class Acceptance extends Entity {
   final String mediatorWSSEndpoint;
 
   final String createdBy;
+
+  /// The DID that registered the accepted offer, the only DID allowed to
+  /// finalise this acceptance. Null for acceptances stored before it was
+  /// recorded.
+  final String? offerCreatedBy;
   late String modifiedBy;
   late String createdAt;
   late String modifiedAt;

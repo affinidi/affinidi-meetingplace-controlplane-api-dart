@@ -21,11 +21,11 @@ class ErrorHelper {
     return Response(HttpStatus.badGateway, body: errorResponse.toString());
   }
 
-  static getNotificationErrorMessage([String? message]) {
-    final errorMessage =
-        'Unable to send notification: upstream provider returned an error.';
-
-    if (message == null) return errorMessage;
-    return '$errorMessage Details: $message';
+  /// The same message for every failure. The underlying error is logged by
+  /// [handleDeviceNotificationError] but deliberately not accepted here: it
+  /// can come from resolving a caller-chosen DID or connecting to its host,
+  /// and would tell the caller about internal hosts and network behaviour.
+  static String getNotificationErrorMessage() {
+    return 'Unable to send notification: upstream provider returned an error.';
   }
 }
