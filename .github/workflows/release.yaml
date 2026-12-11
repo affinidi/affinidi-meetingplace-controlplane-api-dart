@@ -38,6 +38,9 @@ jobs:
         with:
           app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
           private-key: ${{ secrets.RELEASE_BOT_PKEY }}
+          # semantic-release runs all its packages with this token, and its
+          # plugins (.releaserc.json) only need to push the release tag.
+          permission-contents: write
       # semantic-release pushes the release tag with GITHUB_TOKEN itself.
       - run: npx semantic-release
         env:
