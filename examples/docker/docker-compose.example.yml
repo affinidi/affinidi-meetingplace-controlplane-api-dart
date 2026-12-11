@@ -25,7 +25,6 @@ services:
       - AWS_ACCESS_KEY=
       - AWS_SECRET_KEY=
       - AWS_SESSION_TOKEN=
-      - GROUP_COUNT_LIMIT=10
     secrets:
       - didcommauth
     depends_on:

@@ -34,8 +34,6 @@ abstract interface class Storage {
     EntityFromJson<T> fromJson,
   );
 
-  Future<int> count(String entityName);
-
   Future<void> deleteFromlist(
     String listName,
     String listId,

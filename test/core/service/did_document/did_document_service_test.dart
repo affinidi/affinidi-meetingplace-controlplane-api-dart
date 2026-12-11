@@ -83,9 +83,6 @@ class _InMemoryStorage implements Storage {
   ) async => [];
 
   @override
-  Future<int> count(String entityName) async => _data[entityName]?.length ?? 0;
-
-  @override
   Future<void> deleteFromlist(
     String listName,
     String listId,

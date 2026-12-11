@@ -66,8 +66,6 @@ import 'update_offers_score/response_error_model.dart';
 import 'update_offers_score/response_model.dart';
 import 'update_offers_score/update_offers_score_result.dart';
 
-class GroupCountLimitExceeded implements Exception {}
-
 class ApplicationFacade {
   factory ApplicationFacade.init(ServerConfig config) {
     if (_instance != null) return _instance!;
@@ -210,71 +208,64 @@ class ApplicationFacade {
   Future<(Offer, Group)> registerOfferGroup(
     RegisterOfferGroupRequest request,
     String authDid,
-  ) {
-    return _groupService.synchronizeGroupCreation(() async {
-      final groupCount = await _groupService.countGroups();
-      if (groupCount >= int.parse(getEnv('GROUP_COUNT_LIMIT'))) {
-        throw GroupCountLimitExceeded();
-      }
-
-      final deviceTokenMapping = await _deviceTokenMappingService
-          .getDeviceTokenMapping(
-            devicePlatform: request.platformType,
-            deviceToken: request.deviceToken,
-          );
-
-      final offer = await _offerService.registerOffer(
-        RegisterOfferInput(
-          offerName: request.offerName,
-          offerDescription: request.offerDescription,
-          offerType: OfferType.group,
-          customPhrase: request.customPhrase,
-          didcommMessage: request.didcommMessage,
-          contactCard: request.contactCard,
-          validUntil: request.validUntil,
-          maximumUsage: request.maximumUsage,
-          mediatorDid: request.mediatorDid,
-          mediatorEndpoint: request.mediatorEndpoint,
-          mediatorWSSEndpoint: request.mediatorWSSEndpoint,
-          contactAttributes: 64,
+  ) async {
+    final deviceTokenMapping = await _deviceTokenMappingService
+        .getDeviceTokenMapping(
+          devicePlatform: request.platformType,
           deviceToken: request.deviceToken,
-          platformType: request.platformType,
-          metadata: request.metadata,
-          transport: Transport.matrix,
-        ),
-        authDid,
-      );
+        );
 
-      final group = await _groupService.createGroup(
-        CreateGroupInput(
-          offerLink: offer.offerLink,
-          groupName: request.offerName,
-          controllingDid: authDid,
-          mediatorDid: request.mediatorDid,
-          createdBy: authDid,
-          modifiedBy: authDid,
-        ),
-      );
+    final offer = await _offerService.registerOffer(
+      RegisterOfferInput(
+        offerName: request.offerName,
+        offerDescription: request.offerDescription,
+        offerType: OfferType.group,
+        customPhrase: request.customPhrase,
+        didcommMessage: request.didcommMessage,
+        contactCard: request.contactCard,
+        validUntil: request.validUntil,
+        maximumUsage: request.maximumUsage,
+        mediatorDid: request.mediatorDid,
+        mediatorEndpoint: request.mediatorEndpoint,
+        mediatorWSSEndpoint: request.mediatorWSSEndpoint,
+        contactAttributes: 64,
+        deviceToken: request.deviceToken,
+        platformType: request.platformType,
+        metadata: request.metadata,
+        transport: Transport.matrix,
+      ),
+      authDid,
+    );
 
-      await _groupService.addMemberToGroup(
-        AddGroupMemberInput(
-          groupId: group.id,
-          offerLink: offer.offerLink,
-          memberDid: request.adminDid,
-          memberContactCard: request.memberContactCard,
-          platformType: request.platformType,
-          platformEndpointArn: deviceTokenMapping.platformEndpointArn,
-          controllingDid: authDid,
-          authDid: authDid,
-        ),
-      );
+    final group = await _groupService.createGroup(
+      CreateGroupInput(
+        offerLink: offer.offerLink,
+        groupName: request.offerName,
+        controllingDid: authDid,
+        mediatorDid: request.mediatorDid,
+        createdBy: authDid,
+        modifiedBy: authDid,
+      ),
+    );
 
-      offer.groupId = group.id;
+    await _groupService.addMemberToGroup(
+      AddGroupMemberInput(
+        groupId: group.id,
+        offerLink: offer.offerLink,
+        memberDid: request.adminDid,
+        memberContactCard: request.memberContactCard,
+        platformType: request.platformType,
+        platformEndpointArn: deviceTokenMapping.platformEndpointArn,
+        controllingDid: authDid,
+        authDid: authDid,
+      ),
+    );
 
-      await _offerService.updateOffer(offer);
+    offer.groupId = group.id;
 
-      return (offer, group);
-    });
+    await _offerService.updateOffer(offer);
+
+    return (offer, group);
   }
 
   Future<Offer?> queryOffer(QueryOfferRequest request, String authDid) async {

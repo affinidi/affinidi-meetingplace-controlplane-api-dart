@@ -8,7 +8,6 @@ environment:
 
 dependencies:
   aws_dynamodb_api: ^2.0.0
-  aws_kms_api: ^2.0.0
   aws_secretsmanager_api: ^2.0.0
   aws_sns_api: ^2.0.0
   aws_ssm_api: ^2.0.0
