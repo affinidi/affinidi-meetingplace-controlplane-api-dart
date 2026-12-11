@@ -29,6 +29,10 @@ Future<Response> finaliseAcceptance(
     );
   } on RequestValidationException catch (e) {
     return Response.badRequest(body: e.toString());
+  } on DeviceTokenNotOwnedException {
+    return Response.forbidden(
+      FinaliseAcceptanceErrorResponse.deviceTokenNotOwned().toString(),
+    );
   } on NotAuthorizedException {
     return Response.forbidden(
       FinaliseAcceptanceErrorResponse.permissionDenied().toString(),

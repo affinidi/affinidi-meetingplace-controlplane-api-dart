@@ -26,6 +26,13 @@ class FinaliseAcceptanceErrorResponse {
     );
   }
 
+  factory FinaliseAcceptanceErrorResponse.deviceTokenNotOwned() {
+    return FinaliseAcceptanceErrorResponse(
+      errorCode: FinaliseAcceptanceErrorCodes.permissionDenied.value,
+      errorMessage: 'Requester is not allowed to use this device token',
+    );
+  }
+
   final String errorCode;
   final String errorMessage;
 

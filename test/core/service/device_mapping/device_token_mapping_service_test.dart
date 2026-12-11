@@ -61,7 +61,7 @@ void main() {
 
       await expectLater(
         service.createMapping(input(endpoint: 'endpoint-2'), _other),
-        throwsA(isA<NotAuthorizedException>()),
+        throwsA(isA<DeviceTokenNotOwnedException>()),
       );
 
       final mapping = await stored();
@@ -78,7 +78,7 @@ void main() {
 
       await expectLater(
         service.createMapping(didcomm, _other),
-        throwsA(isA<NotAuthorizedException>()),
+        throwsA(isA<DeviceTokenNotOwnedException>()),
       );
     });
 
@@ -142,7 +142,7 @@ void main() {
     test('rejects another DID', () async {
       await service.createMapping(input(), _owner);
 
-      await expectLater(check(_other), throwsA(isA<NotAuthorizedException>()));
+      await expectLater(check(_other), throwsA(isA<DeviceTokenNotOwnedException>()));
     });
   });
 
@@ -163,7 +163,7 @@ void main() {
     test('rejects another DID', () async {
       await service.createMapping(input(), _owner);
 
-      await expectLater(owned(_other), throwsA(isA<NotAuthorizedException>()));
+      await expectLater(owned(_other), throwsA(isA<DeviceTokenNotOwnedException>()));
     });
 
     test('allows a mapping stored without an owner', () async {

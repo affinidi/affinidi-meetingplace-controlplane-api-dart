@@ -50,8 +50,8 @@ class DeviceTokenMappingService {
   /// sent to, so a DID cannot direct notifications to someone else's device.
   /// Mappings stored before owners were recorded have none and are allowed.
   ///
-  /// Throws [NotAuthorizedException] if another DID registered the token, and
-  /// [DeviceTokenMappingNotFound] if it is not registered.
+  /// Throws [DeviceTokenNotOwnedException] if another DID registered the
+  /// token, and [DeviceTokenMappingNotFound] if it is not registered.
   Future<DeviceTokenMapping> getOwnedDeviceTokenMapping({
     required PlatformType devicePlatform,
     required String deviceToken,
@@ -62,12 +62,12 @@ class DeviceTokenMappingService {
       deviceToken: deviceToken,
     );
     if (!_mayBeUsedBy(deviceTokenMapping, authDid)) {
-      throw NotAuthorizedException();
+      throw DeviceTokenNotOwnedException();
     }
     return deviceTokenMapping;
   }
 
-  /// Throws [NotAuthorizedException] if [deviceToken] is already
+  /// Throws [DeviceTokenNotOwnedException] if [deviceToken] is already
   /// registered by a DID other than [authDid].
   ///
   /// Call this before any side effect of a registration (such as creating a
@@ -87,7 +87,7 @@ class DeviceTokenMappingService {
       DeviceTokenMapping.fromJson,
     );
     if (existing != null && !_mayBeUsedBy(existing, authDid)) {
-      throw NotAuthorizedException();
+      throw DeviceTokenNotOwnedException();
     }
   }
 
@@ -99,7 +99,7 @@ class DeviceTokenMappingService {
   /// Mappings stored before owners were recorded have no owner and are
   /// claimed by the next DID that registers them.
   ///
-  /// Throws [NotAuthorizedException] if another DID owns the token.
+  /// Throws [DeviceTokenNotOwnedException] if another DID owns the token.
   Future<DeviceTokenMapping> createMapping(
     RegisterDeviceInput input,
     String authDid,
@@ -134,7 +134,7 @@ class DeviceTokenMappingService {
         );
         if (updated != null) return updated;
       } on ConditionalUpdateFailed {
-        throw NotAuthorizedException();
+        throw DeviceTokenNotOwnedException();
       }
     }
 

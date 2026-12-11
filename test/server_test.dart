@@ -13,6 +13,7 @@ import 'package:meeting_place_control_plane_api/src/api/delete_pending_notificat
 import 'package:meeting_place_control_plane_api/src/api/deregister_notification/request_model.dart';
 import 'package:meeting_place_control_plane_api/src/api/deregister_offer/request_model.dart';
 import 'package:meeting_place_control_plane_api/src/api/finalise_acceptance/request_model.dart';
+import 'package:meeting_place_control_plane_api/src/api/finalise_acceptance/response_error_model.dart';
 import 'package:meeting_place_control_plane_api/src/api/get_pending_notifications/request_model.dart';
 import 'package:meeting_place_control_plane_api/src/api/get_pending_notifications/response_error_model.dart';
 import 'package:meeting_place_control_plane_api/src/api/group_add_member/request_model.dart';
@@ -2223,6 +2224,142 @@ void main() {
       );
     },
   );
+
+  group('device token registered to another DID', () {
+    Options asCaller(String accessToken) => Options(
+      headers: {
+        Headers.contentTypeHeader: 'application/json',
+        'authorization': accessToken,
+      },
+    );
+
+    Matcher isPermissionDenied({String? message}) => throwsA(
+      predicate(
+        (e) =>
+            e is DioException &&
+            e.response?.statusCode == HttpStatus.forbidden &&
+            e.response?.data['errorCode'] == 'permission_denied' &&
+            (message == null || e.response?.data['errorMessage'] == message),
+      ),
+    );
+
+    Future<Response<dynamic>> aliceRegistersOffer({bool group = false}) async {
+      final request = group
+          ? (await getRegisterOfferGroupRequestMock(
+              deviceToken: AliceDevice.deviceToken,
+              platformType: AliceDevice.platformType,
+              wallet: aliceWallet,
+            )).toJson()
+          : getRegisterOfferRequestMock(
+              deviceToken: AliceDevice.deviceToken,
+              platformType: AliceDevice.platformType,
+            ).toJson();
+      return dio.post(
+        '$apiEndpoint/v1/${group ? 'register-offer-group' : 'register-offer'}',
+        data: request,
+        options: asCaller(aliceAccessToken),
+      );
+    }
+
+    test('#register-offer: returns 403', () async {
+      await expectLater(
+        dio.post(
+          '$apiEndpoint/v1/register-offer',
+          data: getRegisterOfferRequestMock(
+            deviceToken: AliceDevice.deviceToken,
+            platformType: AliceDevice.platformType,
+          ).toJson(),
+          options: asCaller(bobAccessToken),
+        ),
+        isPermissionDenied(),
+      );
+    });
+
+    test('#register-offer-group: returns 403', () async {
+      await expectLater(
+        dio.post(
+          '$apiEndpoint/v1/register-offer-group',
+          data: (await getRegisterOfferGroupRequestMock(
+            deviceToken: AliceDevice.deviceToken,
+            platformType: AliceDevice.platformType,
+            wallet: bobWallet,
+          )).toJson(),
+          options: asCaller(bobAccessToken),
+        ),
+        isPermissionDenied(),
+      );
+    });
+
+    test('#accept-offer: returns 403', () async {
+      final registerOfferResponse = await aliceRegistersOffer();
+
+      await expectLater(
+        dio.post(
+          '$apiEndpoint/v1/accept-offer',
+          data: getAcceptOfferRequest(
+            did: BobDevice.offerAcceptanceDid,
+            deviceToken: AliceDevice.deviceToken,
+            platformType: AliceDevice.platformType,
+            mnemonic: registerOfferResponse.data['mnemonic'],
+          ).toJson(),
+          options: asCaller(bobAccessToken),
+        ),
+        isPermissionDenied(),
+      );
+    });
+
+    test('#accept-offer-group: returns 403', () async {
+      final registerOfferResponse = await aliceRegistersOffer(group: true);
+
+      await expectLater(
+        dio.post(
+          '$apiEndpoint/v1/accept-offer-group',
+          data: getAcceptOfferGroupRequest(
+            did: BobDevice.offerAcceptanceDid,
+            deviceToken: AliceDevice.deviceToken,
+            platformType: AliceDevice.platformType,
+            mnemonic: registerOfferResponse.data['mnemonic'],
+          ).toJson(),
+          options: asCaller(bobAccessToken),
+        ),
+        isPermissionDenied(),
+      );
+    });
+
+    test('#finalise-acceptance: returns 403 naming the device', () async {
+      final registerOfferResponse = await aliceRegistersOffer();
+
+      await dio.post(
+        '$apiEndpoint/v1/accept-offer',
+        data: getAcceptOfferRequest(
+          did: BobDevice.offerAcceptanceDid,
+          deviceToken: BobDevice.deviceToken,
+          platformType: BobDevice.platformType,
+          mnemonic: registerOfferResponse.data['mnemonic'],
+        ).toJson(),
+        options: asCaller(bobAccessToken),
+      );
+
+      await expectLater(
+        dio.post(
+          '$apiEndpoint/v1/finalise-acceptance',
+          data: FinaliseAcceptanceRequest(
+            did: BobDevice.offerAcceptanceDid,
+            theirDid: await DidGenerator.generateDidKey(aliceWallet),
+            mnemonic: registerOfferResponse.data['mnemonic'],
+            offerLink: registerOfferResponse.data['offerLink'],
+            deviceToken: BobDevice.deviceToken,
+            platformType: BobDevice.platformType,
+          ).toJson(),
+          options: asCaller(aliceAccessToken),
+        ),
+        isPermissionDenied(
+          message: FinaliseAcceptanceErrorResponse.deviceTokenNotOwned()
+              .errorMessage,
+        ),
+      );
+    });
+  });
 
   test('#register-offer: success', () async {
     final offerPhrase =
