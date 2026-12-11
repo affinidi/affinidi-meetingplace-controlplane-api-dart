@@ -165,7 +165,8 @@ void main() {
     expect(logger.messages, everyElement(isNot(contains(mnemonic))));
   });
 
-  test('logs an unknown offer to deregister as admin by its id', () async {
+  test('logs an unknown offer to deregister as admin by its id '
+      '(the lookup runs before the admin check)', () async {
     const mnemonic = 'unknown offer phrase';
 
     await expectLater(
