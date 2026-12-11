@@ -4,6 +4,8 @@ import 'package:meeting_place_control_plane_api/src/core/entity/entity.dart';
 import 'package:meeting_place_control_plane_api/src/core/entity/offer.dart';
 import 'package:meeting_place_control_plane_api/src/core/entity/transport.dart';
 import 'package:meeting_place_control_plane_api/src/core/logger/logger.dart';
+import 'package:meeting_place_control_plane_api/src/core/service/offer/admin_deregister_offer_input.dart';
+import 'package:meeting_place_control_plane_api/src/core/service/offer/deregister_offer_input.dart';
 import 'package:meeting_place_control_plane_api/src/core/service/device_mapping/device_token_mapping_service.dart';
 import 'package:meeting_place_control_plane_api/src/core/service/offer/offer_service.dart';
 import 'package:meeting_place_control_plane_api/src/core/service/offer/register_offer_input.dart';
@@ -138,6 +140,42 @@ void main() {
     );
 
     expect(offer, isNull);
+    expect(
+      logger.messages,
+      contains('Offer not found: ${generateHashedId(mnemonic, _hashSecret)}'),
+    );
+    expect(logger.messages, everyElement(isNot(contains(mnemonic))));
+  });
+
+  test('logs an unknown offer to deregister by its id', () async {
+    const mnemonic = 'unknown offer phrase';
+
+    await expectLater(
+      service.deregisterOffer(
+        DeregisterOfferInput(offerLink: 'offer-link', mnemonic: mnemonic),
+        _publisher,
+      ),
+      throwsA(isA<OfferNotFound>()),
+    );
+
+    expect(
+      logger.messages,
+      contains('Offer not found: ${generateHashedId(mnemonic, _hashSecret)}'),
+    );
+    expect(logger.messages, everyElement(isNot(contains(mnemonic))));
+  });
+
+  test('logs an unknown offer to deregister as admin by its id', () async {
+    const mnemonic = 'unknown offer phrase';
+
+    await expectLater(
+      service.deregisterOfferAsAdmin(
+        AdminDeregisterOfferInput(mnemonic: mnemonic),
+        _publisher,
+      ),
+      throwsA(isA<OfferNotFound>()),
+    );
+
     expect(
       logger.messages,
       contains('Offer not found: ${generateHashedId(mnemonic, _hashSecret)}'),

@@ -142,7 +142,7 @@ class OfferService {
     );
 
     if (offer == null) {
-      _logger.info('Offer not found');
+      _logger.info('Offer not found: $offerId');
       throw OfferNotFound();
     }
 
@@ -362,7 +362,7 @@ class OfferService {
     );
 
     if (offer == null) {
-      _logger.info('Offer not found');
+      _logger.info('Offer not found: $offerId');
       throw OfferNotFound();
     }
 
