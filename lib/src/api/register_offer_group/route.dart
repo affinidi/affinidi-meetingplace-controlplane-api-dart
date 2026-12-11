@@ -38,11 +38,6 @@ Future<Response> registerOfferGroup(
       HttpStatus.conflict,
       body: RegisterOfferGroupResponse.offerExists().toString(),
     );
-  } on GroupCountLimitExceeded {
-    return Response.badRequest(
-      body: RegisterOfferGroupErrorResponse.groupCountLimitExceeded()
-          .toString(),
-    );
   } catch (e, stackTrace) {
     facade.logError(
       'Internal server error: $e',

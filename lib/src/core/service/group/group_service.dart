@@ -1,5 +1,3 @@
-import 'package:mutex/mutex.dart';
-
 import 'package:ssi/ssi.dart';
 
 import '../../entity/group.dart';
@@ -53,13 +51,6 @@ class GroupService {
   final DidResolver _didResolver;
   final Logger _logger;
 
-  final _groupCreationMutex = Mutex();
-
-  /// Serializes group-creation critical sections (e.g. the group-count limit
-  /// check-then-create) across concurrent requests within this process.
-  Future<T> synchronizeGroupCreation<T>(Future<T> Function() action) =>
-      _groupCreationMutex.protect(action);
-
   Future<Group> createGroup(CreateGroupInput input) async {
     final group = Group(
       id: GroupUtils.generateGroupId(offerLink: input.offerLink),
@@ -95,10 +86,6 @@ class GroupService {
     if (group == null) throw GroupNotFound(groupId: id);
     if (group.status == GroupStatus.deleted) throw GroupDeleted(groupId: id);
     return group;
-  }
-
-  Future<int> countGroups() async {
-    return _storage.count(Group.entityName);
   }
 
   Future<GroupMember> addMemberToGroup(AddGroupMemberInput input) async {

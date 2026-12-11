@@ -14,7 +14,6 @@ services:
       - DIDCOMM_AUTH_SECRET=/run/secrets/didcommauth
       - HASH_SECRET=/run/secrets/hash_secret
       - DID_DOCUMENT=/run/params/did_document.json
-      - GROUP_COUNT_LIMIT=10
     secrets:
       - didcommauth
       - hash_secret

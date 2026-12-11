@@ -259,23 +259,6 @@ class DynamoDBStorage implements Storage {
   }
 
   @override
-  Future<int> count(String entityName) async {
-    await _getClient();
-
-    final result = await _client.query(
-      tableName: _tableName,
-      indexName: 'EntityName',
-      keyConditionExpression: 'entityName = :entityName',
-      expressionAttributeValues: {
-        ':entityName': aws.AttributeValue(s: entityName),
-      },
-      select: aws.Select.count,
-    );
-
-    return result.count ?? 0;
-  }
-
-  @override
   Future<T> add<T extends Entity>(String listName, T object) async {
     await _addListItem(listName, object);
     return object;

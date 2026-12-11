@@ -132,22 +132,6 @@ class Redis implements Storage {
   }
 
   @override
-  Future<int> count(String entityName) async {
-    // TODO: iterate if count > 500
-    _command ??= (await connect())._command;
-    var response = await _command?.send_object([
-      'SCAN',
-      '0',
-      'MATCH',
-      '$entityName*',
-      'COUNT',
-      '500',
-    ]);
-
-    return (response[1] as List<dynamic>).length;
-  }
-
-  @override
   Future<T> add<T extends Entity>(String listName, T object) async {
     _command ??= (await connect())._command;
     await _command?.send_object([
