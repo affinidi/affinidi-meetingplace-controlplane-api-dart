@@ -30,6 +30,8 @@ void main() {
       '::127.0.0.1',
       '::ffff:127.0.0.1',
       '::ffff:169.254.169.254',
+      '::ffff:0:127.0.0.1',
+      '::ffff:0:8.8.8.8',
       '64:ff9b::a00:1',
       '64:ff9b:1::1',
       '2002:a00:1::1',
@@ -73,10 +75,13 @@ void main() {
     // Loopback stands in for a public address; 127.0.0.2 for an internal one.
     final allowed = InternetAddress('127.0.0.1');
     final blocked = InternetAddress('127.0.0.2');
+    // Nothing listens on ::1 at the test server's port.
+    final unreachable = InternetAddress.loopbackIPv6;
     final dns = {
       'public.test': [allowed],
       'internal.test': [blocked],
       'mixed.test': [allowed, blocked],
+      'fallback.test': [unreachable, allowed],
     };
 
     Future<List<InternetAddress>> lookup(String host) async {
@@ -84,14 +89,20 @@ void main() {
       return dns[host] ?? [];
     }
 
-    bool isAllowed(InternetAddress address) => address == allowed;
+    bool isAllowed(InternetAddress address) =>
+        address == allowed || address == unreachable;
 
-    GuardedHttpClient client({int maxResponseBytes = 1024}) =>
-        GuardedHttpClient(
-          lookup: lookup,
-          isAllowed: isAllowed,
-          maxResponseBytes: maxResponseBytes,
-        );
+    // The test server speaks plain http.
+    GuardedHttpClient client({
+      int maxResponseBytes = 1024,
+      Duration requestTimeout = GuardedHttpClient.defaultRequestTimeout,
+    }) => GuardedHttpClient(
+      lookup: lookup,
+      isAllowed: isAllowed,
+      allowPlainHttp: true,
+      maxResponseBytes: maxResponseBytes,
+      requestTimeout: requestTimeout,
+    );
 
     Uri url(String host, String path) =>
         Uri.parse('http://$host:${server.port}$path');
@@ -188,11 +199,100 @@ void main() {
       );
     });
 
+    test('refuses plain http unless allowed', () async {
+      await expectLater(
+        GuardedHttpClient(
+          lookup: lookup,
+          isAllowed: isAllowed,
+        ).get(url('public.test', '/ok')),
+        throwsA(isA<http.ClientException>()),
+      );
+      expect(lookedUp, isEmpty);
+      expect(requestedPaths, isEmpty);
+    });
+
+    test('tries the next vetted address when one is unreachable', () async {
+      final response = await client().get(url('fallback.test', '/ok'));
+
+      expect(response.statusCode, 200);
+      expect(requestedPaths, ['/ok']);
+    });
+
+    /// Starts a server on the allowed address that sends a chunked body one
+    /// byte at a time for as long as the client stays connected. Returns its
+    /// URL and a future that completes when the client closes the connection.
+    Future<(Uri, Future<void>)> slowServer() async {
+      final slow = await ServerSocket.bind(allowed, 0);
+      addTearDown(slow.close);
+      final closed = Completer<void>();
+      slow.listen((socket) async {
+        var open = true;
+        socket.listen(
+          (_) {},
+          onDone: () {
+            open = false;
+            closed.complete();
+          },
+          onError: (_) {},
+        );
+        socket.write('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n');
+        while (open) {
+          socket.write('1\r\nx\r\n');
+          try {
+            await socket.flush();
+          } catch (_) {
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        socket.destroy();
+      });
+      return (Uri.parse('http://public.test:${slow.port}/'), closed.future);
+    }
+
+    test(
+      'closes a response that is still being sent at the deadline',
+      () async {
+        final (slowUrl, closed) = await slowServer();
+
+        await expectLater(
+          client(
+            maxResponseBytes: 1 << 20,
+            requestTimeout: const Duration(milliseconds: 300),
+          ).get(slowUrl),
+          throwsA(
+            isA<http.ClientException>().having(
+              (e) => e.message,
+              'message',
+              'Request timed out',
+            ),
+          ),
+        );
+        await closed.timeout(const Duration(seconds: 5));
+      },
+    );
+
+    test('runWithGuardedHttp closes connections when it times out', () async {
+      final (slowUrl, closed) = await slowServer();
+
+      await expectLater(
+        runWithGuardedHttp(
+          () => http.get(slowUrl),
+          timeout: const Duration(milliseconds: 300),
+          lookup: lookup,
+          isAllowed: isAllowed,
+          allowPlainHttp: true,
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      await closed.timeout(const Duration(seconds: 5));
+    });
+
     test('runWithGuardedHttp guards package:http calls in its zone', () async {
       final direct = Uri.parse('http://127.0.0.1:${server.port}/ok');
 
       await expectLater(
-        runWithGuardedHttp(() => http.get(direct)),
+        runWithGuardedHttp(() => http.get(direct), allowPlainHttp: true),
         throwsA(isA<http.ClientException>()),
       );
       expect(requestedPaths, isEmpty);

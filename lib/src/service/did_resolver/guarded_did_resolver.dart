@@ -7,6 +7,7 @@ import '../../utils/guarded_http.dart';
 
 /// Resolves DIDs with every network fetch restricted to public addresses
 /// (see [GuardedHttpClient]) and the whole resolution bounded by [timeout].
+/// Connections still open when it times out are closed.
 ///
 /// Use it for DIDs that callers choose, such as `did:web` and `did:webvh`
 /// DIDs, which make this server fetch from the host named in the DID.
@@ -20,7 +21,7 @@ class GuardedDidResolver implements DidResolver {
        _lookup = lookup,
        _isAllowed = isAllowed;
 
-  static const defaultTimeout = Duration(seconds: 15);
+  static const defaultTimeout = defaultGuardedHttpTimeout;
 
   final Duration timeout;
   final DidResolver _resolver;
@@ -28,17 +29,19 @@ class GuardedDidResolver implements DidResolver {
   final bool Function(InternetAddress) _isAllowed;
 
   @override
-  Future<DidDocument> resolveDid(String did) {
-    return runWithGuardedHttp(
-      () => _resolver.resolveDid(did),
-      lookup: _lookup,
-      isAllowed: _isAllowed,
-    ).timeout(
-      timeout,
-      onTimeout: () => throw SsiException(
+  Future<DidDocument> resolveDid(String did) async {
+    try {
+      return await runWithGuardedHttp(
+        () => _resolver.resolveDid(did),
+        timeout: timeout,
+        lookup: _lookup,
+        isAllowed: _isAllowed,
+      );
+    } on TimeoutException {
+      throw SsiException(
         message: 'DID resolution timed out',
         code: SsiExceptionType.unableToResolveDid.code,
-      ),
-    );
+      );
+    }
   }
 }

@@ -58,7 +58,8 @@ class AuthClient {
   /// Unpacking resolves the sender's DID with the `didcomm` package's own
   /// resolver, so the sender, an unauthenticated caller, chooses which host
   /// a `did:web` DID makes this server fetch from. All fetches made while
-  /// unpacking are therefore restricted to public addresses.
+  /// unpacking are therefore restricted to public addresses, and unpacking
+  /// is bounded by [defaultGuardedHttpTimeout].
   Future<_VerifiedChallengeResponse> _unpack(String encryptedMessageAsString) =>
       runWithGuardedHttp(() => _unpackUnguarded(encryptedMessageAsString));
 

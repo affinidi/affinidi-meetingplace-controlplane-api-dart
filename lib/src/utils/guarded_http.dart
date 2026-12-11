@@ -7,6 +7,9 @@ import 'package:http/io_client.dart';
 
 typedef AddressLookup = Future<List<InternetAddress>> Function(String host);
 
+/// The default overall time limit of [runWithGuardedHttp].
+const defaultGuardedHttpTimeout = Duration(seconds: 15);
+
 /// Runs [body] so that every `package:http` request made inside it, such as
 /// the DID document fetches of `ssi` and `didcomm`, goes through a
 /// [GuardedHttpClient].
@@ -14,36 +17,62 @@ typedef AddressLookup = Future<List<InternetAddress>> Function(String host);
 /// DIDs are chosen by callers, so resolving one makes this server fetch from
 /// a host the caller picked. Wrap resolution in this to keep those fetches
 /// away from internal addresses.
-R runWithGuardedHttp<R>(
-  R Function() body, {
+///
+/// [body] must finish within [timeout], or this throws a [TimeoutException].
+/// When it finishes or times out, every client created for it is closed,
+/// which also closes any connection still open.
+Future<R> runWithGuardedHttp<R>(
+  Future<R> Function() body, {
+  Duration timeout = defaultGuardedHttpTimeout,
   AddressLookup lookup = InternetAddress.lookup,
   bool Function(InternetAddress) isAllowed = isPublicAddress,
-}) => http.runWithClient(
-  body,
-  () => GuardedHttpClient(lookup: lookup, isAllowed: isAllowed),
-);
+  bool allowPlainHttp = false,
+}) async {
+  final clients = <GuardedHttpClient>[];
+  try {
+    return await http
+        .runWithClient(body, () {
+          final client = GuardedHttpClient(
+            lookup: lookup,
+            isAllowed: isAllowed,
+            allowPlainHttp: allowPlainHttp,
+          );
+          clients.add(client);
+          return client;
+        })
+        .timeout(timeout);
+  } finally {
+    for (final client in clients) {
+      client.close();
+    }
+  }
+}
 
-/// An HTTP client that only connects to public addresses.
+/// An HTTP client that only connects to public addresses over https.
 ///
 /// Every connection, including each redirect, resolves its host and is
 /// refused if any of the resolved addresses is not public. It then connects
-/// to the vetted address, so a DNS answer that changes between check and
-/// connect cannot redirect it. TLS still verifies the certificate against the
-/// requested host name.
+/// to the vetted addresses in turn, so a DNS answer that changes between
+/// check and connect cannot redirect it. TLS still verifies the certificate
+/// against the requested host name. Plain http, including a redirect from
+/// https to http, is refused unless [allowPlainHttp] is set.
 ///
 /// Requests follow at most [maxRedirects] redirects, and a response body
-/// larger than [maxResponseBytes] fails the request.
+/// larger than [maxResponseBytes] fails the request. A request, including
+/// reading its body, must finish within [requestTimeout]; if it does not,
+/// the client is closed, which closes its connections, and the request fails.
 class GuardedHttpClient extends http.BaseClient {
   GuardedHttpClient({
     AddressLookup lookup = InternetAddress.lookup,
     bool Function(InternetAddress) isAllowed = isPublicAddress,
+    this.allowPlainHttp = false,
     this.maxRedirects = defaultMaxRedirects,
     this.maxResponseBytes = defaultMaxResponseBytes,
-    Duration connectionTimeout = defaultConnectionTimeout,
+    this.connectionTimeout = defaultConnectionTimeout,
+    this.requestTimeout = defaultRequestTimeout,
   }) : _lookup = lookup,
        _isAllowed = isAllowed {
     final client = HttpClient()
-      ..connectionTimeout = connectionTimeout
       ..findProxy = ((_) => 'DIRECT')
       ..connectionFactory = _connect;
     _inner = IOClient(client);
@@ -52,28 +81,65 @@ class GuardedHttpClient extends http.BaseClient {
   static const defaultMaxRedirects = 3;
   static const defaultMaxResponseBytes = 2 * 1024 * 1024;
   static const defaultConnectionTimeout = Duration(seconds: 5);
+  static const defaultRequestTimeout = Duration(seconds: 10);
 
+  final bool allowPlainHttp;
   final int maxRedirects;
   final int maxResponseBytes;
+
+  /// The time limit for connecting to one address.
+  final Duration connectionTimeout;
+
+  /// The time limit for a whole request, including reading its body.
+  final Duration requestTimeout;
+
   final AddressLookup _lookup;
   final bool Function(InternetAddress) _isAllowed;
   late final IOClient _inner;
+  var _closed = false;
+
+  // Closing the HttpClient does not close connections made by a connection
+  // factory, so the client closes the sockets it opened itself.
+  final _sockets = <Socket>{};
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (request.maxRedirects > maxRedirects) {
       request.maxRedirects = maxRedirects;
     }
-    final response = await _inner.send(request);
+
+    var timedOut = false;
+    final deadline = Timer(requestTimeout, () {
+      timedOut = true;
+      close();
+    });
+    http.ClientException timeoutError() =>
+        http.ClientException('Request timed out', request.url);
+
+    final http.StreamedResponse response;
+    try {
+      response = await _inner.send(request);
+    } catch (_) {
+      deadline.cancel();
+      if (timedOut) throw timeoutError();
+      rethrow;
+    }
 
     final contentLength = response.contentLength;
     if (contentLength != null && contentLength > maxResponseBytes) {
+      deadline.cancel();
       unawaited(response.stream.listen(null).cancel());
       throw http.ClientException('Response is too large', request.url);
     }
 
     return http.StreamedResponse(
-      _limit(response.stream, request.url),
+      _limit(
+        response.stream,
+        request.url,
+        deadline: deadline,
+        timedOut: () => timedOut,
+        timeoutError: timeoutError,
+      ),
       response.statusCode,
       contentLength: contentLength,
       request: response.request,
@@ -85,16 +151,36 @@ class GuardedHttpClient extends http.BaseClient {
   }
 
   @override
-  void close() => _inner.close();
+  void close() {
+    _closed = true;
+    _inner.close();
+    for (final socket in _sockets) {
+      socket.destroy();
+    }
+    _sockets.clear();
+  }
 
-  Stream<List<int>> _limit(Stream<List<int>> stream, Uri url) async* {
+  Stream<List<int>> _limit(
+    Stream<List<int>> stream,
+    Uri url, {
+    required Timer deadline,
+    required bool Function() timedOut,
+    required http.ClientException Function() timeoutError,
+  }) async* {
     var received = 0;
-    await for (final chunk in stream) {
-      received += chunk.length;
-      if (received > maxResponseBytes) {
-        throw http.ClientException('Response is too large', url);
+    try {
+      await for (final chunk in stream) {
+        received += chunk.length;
+        if (received > maxResponseBytes) {
+          throw http.ClientException('Response is too large', url);
+        }
+        yield chunk;
       }
-      yield chunk;
+    } catch (_) {
+      if (timedOut()) throw timeoutError();
+      rethrow;
+    } finally {
+      deadline.cancel();
     }
   }
 
@@ -106,8 +192,8 @@ class GuardedHttpClient extends http.BaseClient {
     if (proxyHost != null) {
       throw const SocketException('Connections through a proxy are refused');
     }
-    if (uri.scheme != 'https' && uri.scheme != 'http') {
-      throw const SocketException('Only http and https are allowed');
+    if (uri.scheme != 'https' && !(allowPlainHttp && uri.scheme == 'http')) {
+      throw const SocketException('Only https is allowed');
     }
 
     final addresses = await _lookup(uri.host);
@@ -117,18 +203,54 @@ class GuardedHttpClient extends http.BaseClient {
       throw const SocketException('Refused to connect to a non-public address');
     }
 
-    final task = await Socket.startConnect(addresses.first, uri.port);
-    final socket = uri.scheme == 'https'
-        ? task.socket.then((s) => SecureSocket.secure(s, host: uri.host))
-        : task.socket;
-    return ConnectionTask.fromSocket(socket, task.cancel);
+    ConnectionTask<Socket>? attempt;
+    var cancelled = false;
+
+    Future<Socket> connectToFirstReachable() async {
+      Object? lastError;
+      for (final address in addresses) {
+        if (cancelled || _closed) break;
+        try {
+          final task = attempt = await Socket.startConnect(address, uri.port);
+          return await task.socket.timeout(
+            connectionTimeout,
+            onTimeout: () {
+              task.cancel();
+              throw const SocketException('Connection timed out');
+            },
+          );
+        } catch (e) {
+          lastError = e;
+        }
+      }
+      throw lastError ?? const SocketException('Connection cancelled');
+    }
+
+    Future<Socket> connect() async {
+      final socket = await connectToFirstReachable();
+      if (cancelled || _closed) {
+        socket.destroy();
+        throw const SocketException('Connection cancelled');
+      }
+      _sockets.add(socket);
+      if (uri.scheme != 'https') return socket;
+      final secure = await SecureSocket.secure(socket, host: uri.host);
+      _sockets.add(secure);
+      return secure;
+    }
+
+    return ConnectionTask.fromSocket(connect(), () {
+      cancelled = true;
+      attempt?.cancel();
+    });
   }
 }
 
 /// Whether [address] is a public unicast address: not loopback, private,
 /// link-local (which includes cloud metadata endpoints), shared, multicast,
-/// reserved or documentation space. IPv6 forms that embed an IPv4 address are
-/// judged by that address.
+/// reserved or documentation space. The IPv4-mapped, NAT64 and 6to4 forms of
+/// IPv6, which embed an IPv4 address, are judged by that address; the rest of
+/// `::/64`, including the IPv4-translated form `::ffff:0:a.b.c.d`, is refused.
 bool isPublicAddress(InternetAddress address) {
   final bytes = address.rawAddress;
   if (address.type == InternetAddressType.IPv4) return _isPublicIPv4(bytes);
@@ -143,8 +265,9 @@ bool isPublicAddress(InternetAddress address) {
   if (zero(0, 10) && bytes[10] == 0xff && bytes[11] == 0xff) {
     return _isPublicIPv4(bytes.sublist(12));
   }
-  // ::/96: unspecified, loopback and deprecated IPv4-compatible addresses
-  if (zero(0, 12)) return false;
+  // The rest of ::/64: unspecified, loopback, IPv4-compatible (::/96) and
+  // IPv4-translated (::ffff:0:0/96) addresses
+  if (zero(0, 8)) return false;
   // 64:ff9b::/96 (NAT64)
   if (bytes[0] == 0x00 &&
       bytes[1] == 0x64 &&
